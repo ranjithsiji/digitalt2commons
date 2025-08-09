@@ -8,6 +8,8 @@ class Config:
     """Base configuration"""
     SECRET_KEY = os.environ.get('FLASK_SECRET_KEY') or 'dev-key-change-me'
     DM_API_BASE = os.environ.get('DM_API_BASE', 'https://digitaltmuseum.se/api/1/')
+    DM_API_KEY = "3KkwDEfsRC64jx3Ir4XtTw"  # Get from Digitalt Museum
+    DM_API_BASE = "https://digitaltmuseum.org/api"
     
     # Wikimedia OAuth settings
     WIKIMEDIA_OAUTH = {

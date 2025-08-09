@@ -1,21 +1,79 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, current_app
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urlparse
 from werkzeug.utils import secure_filename
 from app.uploader import WikimediaUploader
 from app.dm_api import DigitaltMuseumClient
-import requests
-import os
-import json
 import re
-from datetime import datetime
+import os
 
 bp = Blueprint('main', __name__)
+dm_client = DigitaltMuseumClient()  # Initialize the client once
 
 def is_safe_url(target):
-    """Check if the URL is safe for redirection."""
+    """Check if URL is safe for redirection."""
     ref_url = urlparse(request.host_url)
     test_url = urlparse(urljoin(request.host_url, target))
     return test_url.scheme in ('http', 'https') and ref_url.netloc == test_url.netloc
+
+def extract_artifact_id(url):
+    """Extract numeric artifact ID from Digitalt Museum URL"""
+    match = re.search(r'digitaltmuseum\.se/(\d+)', url)
+    if not match:
+        raise ValueError("Invalid Digitalt Museum URL format - must contain numeric ID")
+    return match.group(1)
+
+def extract_owner_from_url(url):
+    """Extract owner code from Digitalt Museum URL"""
+    # Example: https://digitaltmuseum.se/NF-12345/vas → returns "NF"
+    match = re.search(r'digitaltmuseum\.se/([A-Za-z]+)-', url)
+    return match.group(1) if match else None
+
+def extract_artifact_id(url):
+    """Extract the full identifier from URL"""
+    # Handles both formats:
+    # https://digitaltmuseum.se/0210214909466/vas
+    # https://digitaltmuseum.se/NF-12345/vas
+    match = re.search(r'digitaltmuseum\.se/([^/]+)', url)
+    if not match:
+        raise ValueError("Invalid Digitalt Museum URL format")
+    return match.group(1)
+def get_license_info(artifact_data):
+    """Determine license information from artifact data"""
+    # Default to CC-BY-SA 4.0 if no license info found
+    return {
+        'template': '{{CC-BY-SA-4.0}}',
+        'text': 'This file is made available under the Creative Commons CC-BY-SA 4.0 license by the institution.',
+        'short': 'CC-BY-SA-4.0'
+    }
+
+def generate_commons_description(artifact_data, license_info):
+    """Generate the file description for Wikimedia Commons"""
+    title = artifact_data.get('title', {}).get('sv', 'Untitled artifact')
+    creator = artifact_data.get('creator', {}).get('sv', 'Unknown creator')
+    object_type = artifact_data.get('objectType', {}).get('sv', 'Unknown type')
+    dating = artifact_data.get('dating', {}).get('sv', 'Undated')
+    material = artifact_data.get('material', {}).get('sv', 'Unknown material')
+    dimensions = artifact_data.get('dimensions', {}).get('sv', '')
+    institution = artifact_data.get('owner', {}).get('name', {}).get('sv', 'Unknown institution')
+    
+    return f"""== {{int:filedesc}} ==
+{{{{Artwork
+| title       = {title}
+| artist      = {creator}
+| object type = {object_type}
+| date        = {dating}
+| medium      = {material}
+| dimensions  = {dimensions}
+| institution = {institution}
+| accession number = {artifact_data['id']}
+| source      = Digitalt Museum
+| permission  = {license_info['text']}
+}}}}
+
+== {{int:license}} ==
+{license_info['template']}
+
+{{{{Digitalt Museum|{artifact_data['id']}}}}}"""
 
 @bp.route('/')
 def index():
@@ -33,8 +91,8 @@ def process_url():
     
     try:
         artifact_id = extract_artifact_id(dm_url)
-        dm_client = DigitaltMuseumClient()
-        artifact_data = fetch_digitalt_museum_data(artifact_id)
+        artifact_data = dm_client.get_artifact(unique_id=artifact_id)
+        print(artifact_data)
         
         if not artifact_data:
             flash('Could not retrieve artifact data', 'error')
@@ -43,29 +101,19 @@ def process_url():
         # Get media information if available
         if artifact_data.get('media'):
             media_id = artifact_data['media'][0]['mediaId']
-            media_data = dm_client.get_media(media_id)
-            artifact_data['media_details'] = media_data
-            
-            # Find best quality image
-            image_url = None
-            for variant in media_data.get('variants', []):
-                if variant['contentType'].startswith('image/'):
-                    image_url = variant['url']
-                    break
-            
+            image_url = dm_client.get_best_image_url(media_id)
             artifact_data['image_url'] = image_url
         
         # Store in session for preview/upload steps
         session['artifact_data'] = artifact_data
-        session['image_url'] = artifact_data.get('image_url')
         
         return redirect(url_for('main.preview'))
+    
     except ValueError as e:
         flash(str(e), 'error')
         return redirect(url_for('main.index'))
-    
     except Exception as e:
-        current_app.logger.error(f"Error processing URL: {str(e)}")
+        current_app.logger.error(f"Error processing URL: {str(e)}", exc_info=True)
         flash('Error processing the Digitalt Museum URL', 'error')
         return redirect(url_for('main.index'))
 
@@ -73,7 +121,7 @@ def process_url():
 def preview():
     """Show preview of the artifact before upload."""
     artifact_data = session.get('artifact_data')
-    image_url = session.get('image_url')
+    image_url = artifact_data.get('image_url') if artifact_data else None
     
     if not artifact_data or not image_url:
         flash('No artifact data found. Please start over.', 'error')
@@ -109,7 +157,7 @@ def authorize():
         
         return redirect(auth_url)
     except Exception as e:
-        current_app.logger.error(f"OAuth authorization error: {str(e)}")
+        current_app.logger.error(f"OAuth authorization error: {str(e)}", exc_info=True)
         flash('Error initiating OAuth authorization', 'error')
         return redirect(url_for('main.index'))
 
@@ -143,7 +191,7 @@ def oauth_callback():
         return redirect(url_for('main.upload'))
     
     except Exception as e:
-        current_app.logger.error(f"OAuth callback error: {str(e)}")
+        current_app.logger.error(f"OAuth callback error: {str(e)}", exc_info=True)
         flash('Error completing OAuth authorization', 'error')
         return redirect(url_for('main.index'))
 
@@ -154,7 +202,7 @@ def upload():
         return redirect(url_for('main.authorize'))
     
     artifact_data = session.get('artifact_data')
-    image_url = session.get('image_url')
+    image_url = artifact_data.get('image_url') if artifact_data else None
     filename = session.get('commons_filename')
     license_info = session.get('license_info')
     
@@ -164,14 +212,12 @@ def upload():
     
     try:
         # Download the image
-        response = requests.get(image_url, stream=True)
+        response = requests.get(image_url, stream=True, timeout=30)
         response.raise_for_status()
         image_data = response.content
         
         # Prepare metadata
         description = generate_commons_description(artifact_data, license_info)
-        categories = generate_categories(artifact_data)
-        structured_data = generate_structured_data(artifact_data)
         
         # Initialize uploader with access tokens
         uploader = WikimediaUploader(
@@ -184,8 +230,10 @@ def upload():
             filename=filename,
             image_data=image_data,
             description=description,
-            categories=categories,
-            structured_data=structured_data
+            categories=[
+                "Media contributed by Digitalt Museum",
+                f"Images from {artifact_data.get('owner', {}).get('name', {}).get('sv', 'Unknown institution')}"
+            ]
         )
         
         if result.get('upload', {}).get('result') == 'Success':
@@ -193,12 +241,10 @@ def upload():
             flash('Upload successful!', 'success')
             
             # Clean up session
-            session.pop('artifact_data', None)
-            session.pop('image_url', None)
-            session.pop('commons_filename', None)
-            session.pop('license_info', None)
-            session.pop('wm_access_token', None)
-            session.pop('wm_access_token_secret', None)
+            session_keys = ['artifact_data', 'image_url', 'commons_filename', 
+                          'license_info', 'wm_access_token', 'wm_access_token_secret']
+            for key in session_keys:
+                session.pop(key, None)
             
             return render_template('result.html',
                                 success=True,
@@ -212,160 +258,6 @@ def upload():
                                 error=error)
     
     except Exception as e:
-        current_app.logger.error(f"Upload error: {str(e)}")
+        current_app.logger.error(f"Upload error: {str(e)}", exc_info=True)
         flash('Error uploading to Wikimedia Commons', 'error')
         return redirect(url_for('main.preview'))
-
-def extract_artifact_id(url):
-    """Extract numeric artifact ID from Digitalt Museum URL"""
-    # Handle both formats:
-    # https://digitaltmuseum.se/0210214909466/vas
-    # https://digitaltmuseum.se/0210214909466/
-    match = re.search(r'digitaltmuseum\.se/(\d+)', url)
-    if not match:
-        raise ValueError("Invalid Digitalt Museum URL format")
-    return match.group(1)
-def fetch_digitalt_museum_data(artifact_id):
-    """Fetch artifact data from Digitalt Museum API"""
-    api_url = f"https://digitaltmuseum.se/api/1/object/{artifact_id}"
-    
-    try:
-        response = requests.get(api_url, timeout=10)
-        response.raise_for_status()  # Raises exception for 4XX/5XX errors
-        return response.json()
-    except requests.exceptions.RequestException as e:
-        current_app.logger.error(f"API request failed: {str(e)}")
-        raise ValueError("Could not fetch artifact data from Digitalt Museum")
-
-def get_license_info(artifact_data):
-    """Determine license information from artifact data."""
-    # Default to CC-BY-SA 4.0 if no license info found
-    return {
-        'template': '{{CC-BY-SA-4.0}}',
-        'text': 'This file is made available under the Creative Commons CC-BY-SA 4.0 license by the institution.',
-        'short': 'CC-BY-SA-4.0'
-    }
-
-def generate_commons_description(artifact_data, license_info):
-    """Generate the file description for Wikimedia Commons."""
-    title = artifact_data.get('title', {}).get('sv', 'Untitled artifact')
-    creator = artifact_data.get('creator', {}).get('sv', 'Unknown creator')
-    object_type = artifact_data.get('objectType', {}).get('sv', 'Unknown type')
-    dating = artifact_data.get('dating', {}).get('sv', 'Undated')
-    material = artifact_data.get('material', {}).get('sv', 'Unknown material')
-    dimensions = artifact_data.get('dimensions', {}).get('sv', '')
-    institution = artifact_data.get('owner', {}).get('name', {}).get('sv', 'Unknown institution')
-    
-    return f"""== {{{{int:filedesc}}}} ==
-{{{{Artwork
-| title       = {title}
-| artist      = {creator}
-| object type = {object_type}
-| date        = {dating}
-| medium      = {material}
-| dimensions  = {dimensions}
-| institution = {institution}
-| accession number = {artifact_data['id']}
-| source      = Digitalt Museum
-| permission  = {license_info['text']}
-}}}}
-
-== {{{{int:license}}}} ==
-{license_info['template']}
-
-{{{{Digitalt Museum|{artifact_data['id']}}}}}"""
-
-def generate_categories(artifact_data):
-    """Generate categories for the Commons upload."""
-    categories = [
-        "Media contributed by Digitalt Museum",
-        f"Images from {artifact_data.get('owner', {}).get('name', {}).get('sv', 'Unknown institution')}"
-    ]
-    
-    # Add material/type specific categories if available
-    material = artifact_data.get('material', {}).get('sv', '').lower()
-    object_type = artifact_data.get('objectType', {}).get('sv', '').lower()
-    
-    if material:
-        categories.append(f"{material} objects")
-    if object_type:
-        categories.append(object_type)
-    
-    return categories
-
-def generate_structured_data(artifact_data):
-    """Generate structured data for Commons."""
-    statements = []
-    
-    # Title
-    if 'title' in artifact_data and 'sv' in artifact_data['title']:
-        statements.append({
-            "mainsnak": {
-                "snaktype": "value",
-                "property": "P1476",
-                "datavalue": {
-                    "value": {
-                        "text": artifact_data['title']['sv'],
-                        "language": "sv"
-                    },
-                    "type": "monolingualtext"
-                }
-            },
-            "type": "statement",
-            "rank": "normal"
-        })
-    
-    # Creator
-    if 'creator' in artifact_data and 'sv' in artifact_data['creator']:
-        statements.append({
-            "mainsnak": {
-                "snaktype": "value",
-                "property": "P170",
-                "datavalue": {
-                    "value": artifact_data['creator']['sv'],
-                    "type": "string"
-                }
-            },
-            "type": "statement",
-            "rank": "normal"
-        })
-    
-    # Institution
-    if 'owner' in artifact_data and 'name' in artifact_data['owner'] and 'sv' in artifact_data['owner']['name']:
-        statements.append({
-            "mainsnak": {
-                "snaktype": "value",
-                "property": "P195",
-                "datavalue": {
-                    "value": {
-                        "entity-type": "item",
-                        "numeric-id": get_institution_qid(artifact_data['owner']['name']['sv'])
-                    },
-                    "type": "wikibase-entityid"
-                }
-            },
-            "type": "statement",
-            "rank": "normal"
-        })
-    
-    # Add more properties as needed
-    
-    return {
-        "statements": statements
-    }
-
-def get_institution_qid(institution_name):
-    """Get Wikidata QID for common Swedish institutions (simplified)."""
-    # In a real implementation, this would query Wikidata
-    institution_map = {
-        'Nordiska museet': 'Q430695',
-        'Statens historiska museum': 'Q842380',
-        'Skoklosters slott': 'Q430682',
-        # Add more mappings as needed
-    }
-    return institution_map.get(institution_name, '')
-
-@bp.route('/test_template')
-def test_template():
-    """Test route to verify templates are loading"""
-    return render_template('index.html')
