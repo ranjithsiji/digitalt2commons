@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="columns">
+    <!-- Image Preview -->
+    <div class="column is-half">
+        <div class="card">
+            <div class="card-image">
+                <figure class="image is-4by3">
+                    <img src="{{ image_url }}" alt="Artifact preview">
+                </figure>
+            </div>
+        </div>
+    </div>
+
+    <!-- Metadata -->
+    <div class="column is-half">
+        <div class="box">
+            <h2 class="title">{{ artifact.title.sv }}</h2>
+
+            <div class="content">
+                <table class="table is-fullwidth">
+                    <tbody>
+                        <tr>
+                            <th>Type</th>
+                            <td>{{ artifact.objectType.sv }}</td>
+                        </tr>
+                        <tr>
+                            <th>Date</th>
+                            <td>{{ artifact.dating.sv }}</td>
+                        </tr>
+                        <tr>
+                            <th>Material</th>
+                            <td>{{ artifact.material.sv }}</td>
+                        </tr>
+                        <tr>
+                            <th>Dimensions</th>
+                            <td>{{ artifact.dimensions.sv }}</td>
+                        </tr>
+                        <tr>
+                            <th>Institution</th>
+                            <td>{{ artifact.owner.name.sv }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="buttons is-centered">
+                    <a href="/authorize" class="button is-primary is-medium">
+                        <span class="icon">
+                            <i class="fab fa-wikipedia-w"></i>
+                        </span>
+                        <span>Upload to Commons</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-half has-text-centered">
+        {% if success %}
+        <div class="notification is-success">
+            <span class="icon is-large">
+                <i class="fas fa-check-circle fa-3x"></i>
+            </span>
+            <h2 class="title is-4">Upload Successful!</h2>
+            <p class="subtitle">Your file is now available on Wikimedia Commons</p>
+
+            <a href="{{ commons_url }}" class="button is-primary is-medium">
+                <span class="icon">
+                    <i class="fas fa-external-link-alt"></i>
+                </span>
+                <span>View on Commons</span>
+            </a>
+        </div>
+        {% else %}
+        <div class="notification is-danger">
+            <span class="icon is-large">
+                <i class="fas fa-exclamation-triangle fa-3x"></i>
+            </span>
+            <h2 class="title is-4">Upload Failed</h2>
+            <p class="subtitle">{{ error }}</p>
+
+            <a href="/" class="button is-info">
+                <span class="icon">
+                    <i class="fas fa-arrow-left"></i>
+                </span>
+                <span>Try Again</span>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

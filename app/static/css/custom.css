@@ -1,0 +1,61 @@
+/* Custom variables */
+:root {
+    --primary: #3366cc;
+    /* Wikimedia blue */
+    --secondary: #4a6da7;
+    /* Digitalt Museum blue */
+}
+
+/* Navbar customization */
+.navbar.is-primary {
+    background-color: var(--primary);
+}
+
+/* Button customization */
+.button.is-primary {
+    background-color: var(--primary);
+    border-color: transparent;
+    color: white;
+}
+
+.button.is-primary:hover {
+    background-color: #2a56b3;
+}
+
+/* Card hover effects */
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 2px 3px rgba(10, 10, 10, 0.1);
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(10, 10, 10, 0.2);
+}
+
+/* Notification positioning */
+.notification-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 350px;
+    z-index: 100;
+}
+
+/* Responsive adjustments */
+@media screen and (max-width: 768px) {
+    .columns {
+        flex-direction: column;
+    }
+
+    .column.is-half {
+        width: 100%;
+    }
+
+    .notification-container {
+        width: 90%;
+        left: 5%;
+        right: 5%;
+        bottom: 10px;
+    }
+}

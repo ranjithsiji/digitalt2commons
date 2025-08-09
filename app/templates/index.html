@@ -1,17 +1,35 @@
-<!DOCTYPE html>
-<html>
+{% extends "base.html" %}
 
-<head>
-    <title>Digitalt Museum Uploader</title>
-</head>
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-half">
+        <div class="box">
+            <h1 class="title has-text-centered">Upload Artifact</h1>
 
-<body>
-    <h1>Upload Digitalt Museum Artifacts to Wikimedia Commons</h1>
-    <form action="/process" method="POST">
-        <label for="dm_url">Digitalt Museum URL:</label>
-        <input type="text" id="dm_url" name="dm_url" placeholder="https://digitaltmuseum.se/0210214909466/vas" required>
-        <button type="submit">Process</button>
-    </form>
-</body>
+            <form action="/process" method="POST">
+                <div class="field">
+                    <label class="label">Digitalt Museum URL</label>
+                    <div class="control has-icons-left">
+                        <input class="input" type="url" name="dm_url" required
+                            placeholder="https://digitaltmuseum.se/0210214909466/vas">
+                        <span class="icon is-small is-left">
+                            <i class="fas fa-link"></i>
+                        </span>
+                    </div>
+                </div>
 
-</html>
+                <div class="field">
+                    <div class="control">
+                        <button class="button is-primary is-fullwidth">
+                            <span class="icon">
+                                <i class="fas fa-upload"></i>
+                            </span>
+                            <span>Process Artifact</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
