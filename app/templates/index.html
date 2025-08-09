@@ -11,7 +11,9 @@
                     <label class="label">Digitalt Museum URL</label>
                     <div class="control has-icons-left">
                         <input class="input" type="url" name="dm_url" required
-                            placeholder="https://digitaltmuseum.se/0210214909466/vas">
+                            placeholder="https://digitaltmuseum.se/0210214909466/vas"
+                            pattern="https?://digitaltmuseum\.se/\d+/.*"
+                            title="Please enter a valid Digitalt Museum artifact URL">
                         <span class="icon is-small is-left">
                             <i class="fas fa-link"></i>
                         </span>

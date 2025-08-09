@@ -6,6 +6,7 @@ from app.dm_api import DigitaltMuseumClient
 import requests
 import os
 import json
+import re
 from datetime import datetime
 
 bp = Blueprint('main', __name__)
@@ -33,7 +34,7 @@ def process_url():
     try:
         artifact_id = extract_artifact_id(dm_url)
         dm_client = DigitaltMuseumClient()
-        artifact_data = dm_client.get_artifact(artifact_id)
+        artifact_data = fetch_digitalt_museum_data(artifact_id)
         
         if not artifact_data:
             flash('Could not retrieve artifact data', 'error')
@@ -59,6 +60,9 @@ def process_url():
         session['image_url'] = artifact_data.get('image_url')
         
         return redirect(url_for('main.preview'))
+    except ValueError as e:
+        flash(str(e), 'error')
+        return redirect(url_for('main.index'))
     
     except Exception as e:
         current_app.logger.error(f"Error processing URL: {str(e)}")
@@ -213,14 +217,25 @@ def upload():
         return redirect(url_for('main.preview'))
 
 def extract_artifact_id(url):
-    """Extract artifact ID from Digitalt Museum URL."""
-    parsed = urlparse(url)
-    path_parts = [p for p in parsed.path.split('/') if p]
+    """Extract numeric artifact ID from Digitalt Museum URL"""
+    # Handle both formats:
+    # https://digitaltmuseum.se/0210214909466/vas
+    # https://digitaltmuseum.se/0210214909466/
+    match = re.search(r'digitaltmuseum\.se/(\d+)', url)
+    if not match:
+        raise ValueError("Invalid Digitalt Museum URL format")
+    return match.group(1)
+def fetch_digitalt_museum_data(artifact_id):
+    """Fetch artifact data from Digitalt Museum API"""
+    api_url = f"https://digitaltmuseum.se/api/1/object/{artifact_id}"
     
-    # Handle both formats: /id/title and /id/
-    if len(path_parts) >= 1:
-        return path_parts[-2] if path_parts[-1].isdigit() else path_parts[-1]
-    raise ValueError("Invalid Digitalt Museum URL")
+    try:
+        response = requests.get(api_url, timeout=10)
+        response.raise_for_status()  # Raises exception for 4XX/5XX errors
+        return response.json()
+    except requests.exceptions.RequestException as e:
+        current_app.logger.error(f"API request failed: {str(e)}")
+        raise ValueError("Could not fetch artifact data from Digitalt Museum")
 
 def get_license_info(artifact_data):
     """Determine license information from artifact data."""
