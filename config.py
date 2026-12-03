@@ -1,3 +1,4 @@
+import configparser
 import os
 import tomllib
 from datetime import timedelta
@@ -35,6 +36,67 @@ def _int(name, default):
         return int(os.environ.get(name, default))
     except (TypeError, ValueError):
         return default
+
+
+TOOLSDB_HOST = "tools.db.svc.wikimedia.cloud"
+
+
+def replica_cnf_path():
+    """Where Toolforge keeps the tool's ToolsDB credentials: REPLICA_CNF if
+    set, else replica.my.cnf in the tool's home ($TOOL_DATA_DIR, then $HOME)."""
+    if os.environ.get("REPLICA_CNF"):
+        return os.environ["REPLICA_CNF"]
+    for home in (os.environ.get("TOOL_DATA_DIR"), os.path.expanduser("~")):
+        if home and os.path.isfile(os.path.join(home, "replica.my.cnf")):
+            return os.path.join(home, "replica.my.cnf")
+    return None
+
+
+def read_replica_cnf(path):
+    """(user, password) from a MySQL option file such as replica.my.cnf
+    ([client] user = ..., password = ...), or None."""
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            parser.read_file(fh)
+        section = parser["client"]
+        user, password = section.get("user"), section.get("password")
+    except (OSError, KeyError, configparser.Error):
+        return None
+    clean = lambda v: (v or "").strip().strip("'\"")  # noqa: E731
+    if not clean(user) or not clean(password):
+        return None
+    return clean(user), clean(password)
+
+
+def toolsdb_url(path=None, database=None, host=None):
+    """A SQLAlchemy URL for the tool's ToolsDB database, from replica.my.cnf.
+
+    ``database`` (TOOLSDB_DATABASE) is the full name ("s12345__digitalt2commons")
+    or just the part after "<user>__" ("digitalt2commons", the default).
+    Returns None when there is no usable replica.my.cnf."""
+    path = path or replica_cnf_path()
+    credentials = path and read_replica_cnf(path)
+    if not credentials:
+        return None
+    from sqlalchemy.engine import URL
+
+    user, password = credentials
+    database = (database or os.environ.get("TOOLSDB_DATABASE") or "digitalt2commons").strip()
+    if "__" not in database:
+        database = f"{user}__{database}"
+    return URL.create("mysql+pymysql", username=user, password=password,
+                      host=host or os.environ.get("TOOLSDB_HOST") or TOOLSDB_HOST,
+                      database=database, query={"charset": "utf8mb4"}
+                      ).render_as_string(hide_password=False)
+
+
+def database_url():
+    """ToolsDB from replica.my.cnf in the tool's home (Toolforge); when that
+    file is not there, DATABASE_URL (config.toml / .env); else SQLite in
+    instance/ (local)."""
+    return (toolsdb_url() or os.environ.get("DATABASE_URL", "").strip()
+            or "sqlite:///digitalt2commons.db")
 
 
 class Config:
@@ -89,7 +151,7 @@ class Config:
     # Database: SQLite in instance/ by default (a relative sqlite path is
     # relative to the instance folder). On Toolforge use ToolsDB, e.g.
     # mysql+pymysql://USER:PASSWORD@tools.db.svc.wikimedia.cloud/USER__digitalt2commons
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///digitalt2commons.db"
+    SQLALCHEMY_DATABASE_URI = database_url()
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # Create missing tables when the app starts. Default: only for SQLite

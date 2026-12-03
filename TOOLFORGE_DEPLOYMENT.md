@@ -74,11 +74,22 @@ mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
   -e "DROP DATABASE s56884__digitalt2commons_p"
 ```
 
-Put the URL in `config.toml`, with the user and password from `replica.my.cnf`:
+The app connects to it by itself: it reads the user and password from `replica.my.cnf` in
+the tool's home folder (`$TOOL_DATA_DIR`, then `$HOME`) and uses the database
+`<user>__digitalt2commons` on `tools.db.svc.wikimedia.cloud`. Nothing about the database
+goes in `config.toml`, and the password stays only in `replica.my.cnf`. Optional settings in
+`config.toml`:
 
 ```toml
-DATABASE_URL = "mysql+pymysql://s56884:<password>@tools.db.svc.wikimedia.cloud/s56884__digitalt2commons?charset=utf8mb4"
+# Another database of the tool: the full name or the part after "<user>__".
+TOOLSDB_DATABASE = "digitalt2commons"
 ADMIN_USERS = "YourWikimediaUserName"
+```
+
+If there is no `replica.my.cnf`, the app uses `DATABASE_URL` from `config.toml` instead:
+
+```toml
+DATABASE_URL = "mysql+pymysql://<user>:<password>@tools.db.svc.wikimedia.cloud/<user>__digitalt2commons?charset=utf8mb4"
 ```
 
 ### Migrations

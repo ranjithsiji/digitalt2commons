@@ -47,7 +47,7 @@ caption and structured data.
 ## Database
 
 SQLAlchemy with SQLite by default (`instance/digitalt2commons.db`) or MariaDB on Toolforge
-(ToolsDB) through `DATABASE_URL`. Tables: `users`, `uploads` (every upload attempt and its
+(ToolsDB), connected with the credentials in the tool's `replica.my.cnf`. Tables: `users`, `uploads` (every upload attempt and its
 result), `activity` (logins, opened objects, searches, uploads, admin actions) and `settings`.
 Changes to the tables are **migrations** (Flask-Migrate / Alembic, in `migrations/`):
 
@@ -111,7 +111,9 @@ environment variables, then `.env` (see `.env.example`).
 | `OAUTH_CALLBACK_URL` | `http://localhost:5000/wikicallback` locally, `https://<tool>.toolforge.org/wikicallback` on Toolforge |
 | `WIKIMEDIA_SCOPES` | Default `basic uploadfile createeditmovepage editpage` |
 | `USER_AGENT` | User-Agent sent to DigitaltMuseum and Wikimedia |
-| `DATABASE_URL` | SQLAlchemy URL; default SQLite in `instance/`. On ToolsDB use a database name without `_p` (those are public) |
+| `DATABASE_URL` | SQLAlchemy URL, used when there is no `replica.my.cnf` in the tool's home (that file comes first on Toolforge); without either, SQLite in `instance/` |
+| `TOOLSDB_DATABASE` | ToolsDB database name, full or after `<user>__`; default `digitalt2commons`. Don't use `_p` names (they are public) |
+| `REPLICA_CNF` | Path to `replica.my.cnf` if it is not in `$TOOL_DATA_DIR` or `$HOME` |
 | `AUTO_CREATE_TABLES` | Create missing tables on start; default only for SQLite (MariaDB uses `init-db`) |
 | `ADMIN_USERS` | Comma-separated Wikimedia user names that are always admins |
 | `SOURCE_URL`, `ISSUES_URL` | Links on the About page |
