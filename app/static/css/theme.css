@@ -13,6 +13,9 @@
     --link: #3366cc;
     --link-hover: #2a56b3;
     --input-bg: #ffffff;
+    --input-border: #6fa898;       /* green-grey, so fields stand out */
+    --input-border-hover: #14866d;
+    --input-focus-ring: rgba(20, 134, 109, 0.25);
     --shadow: 0 2px 3px rgba(10, 10, 10, 0.08), 0 0 0 1px rgba(10, 10, 10, 0.03);
     --header-bg: #14866d;      /* Wikimedia green */
     --header-bg-2: #107260;
@@ -32,6 +35,9 @@
     --link: #8fb1ff;
     --link-hover: #b3caff;
     --input-bg: #141920;
+    --input-border: #3d7a68;
+    --input-border-hover: #3fb68f;
+    --input-focus-ring: rgba(63, 182, 143, 0.3);
     --shadow: 0 2px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
     --header-bg: #0e5a49;
     --header-bg-2: #0b4a3c;
@@ -171,7 +177,7 @@ button.header-action:hover { background-color: var(--header-bg-2); }
 .home-block { max-width: 60rem; margin: 0 auto 1.75rem; }
 .home-block .block-label { font-weight: 600; color: var(--text-strong); margin-bottom: 0.5rem; display: flex; gap: 0.5rem; align-items: center; }
 .search-bar {
-    display: flex; align-items: stretch; border: 2px solid var(--text); border-radius: 8px;
+    display: flex; align-items: stretch; border: 2px solid var(--input-border-hover); border-radius: 8px;
     background-color: var(--input-bg); overflow: hidden;
 }
 .search-bar .search-toggle {
@@ -266,3 +272,19 @@ button.header-action:hover { background-color: var(--header-bg-2); }
 
 /* Preview: links under the image as big buttons */
 .image-links .button { flex: 1 1 14rem; }
+
+/* Form fields: a coloured border on every input, textarea and select */
+.input, .textarea, .select select {
+    border: 1.5px solid var(--input-border);
+    box-shadow: none;
+}
+.input:hover, .textarea:hover, .select select:hover { border-color: var(--input-border-hover); }
+.input:focus, .textarea:focus, .select select:focus,
+.input:active, .textarea:active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--input-focus-ring);
+}
+.input[disabled], .textarea[disabled], .select select[disabled] {
+    border-color: var(--border);
+}
+.checkbox input[type="checkbox"] { accent-color: var(--accent); }

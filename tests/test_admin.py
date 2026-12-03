@@ -264,3 +264,29 @@ def test_cli_make_admin(app):
     assert "now an admin" in result.output
     with app.app_context():
         assert User.query.filter_by(username="Some Body").one().is_admin
+
+
+def test_cli_init_db_runs_migrations(app):
+    from sqlalchemy import inspect, text
+
+    runner = app.test_cli_runner()
+    # The test database was made by create_all: it is marked, not re-created.
+    result = runner.invoke(args=["init-db"])
+    assert result.exit_code == 0, result.output
+    assert "marked as migration 0001_initial" in result.output
+    with app.app_context():
+        assert db.session.execute(text("SELECT version_num FROM alembic_version")).scalar() \
+            == "0001_initial"
+        assert {"users", "uploads", "activity", "settings"} <= set(inspect(db.engine).get_table_names())
+    assert "up to date" in runner.invoke(args=["init-db"]).output
+
+
+def test_tables_are_auto_created_only_for_sqlite(tmp_path):
+    from app import _auto_create_tables, create_app
+
+    app = create_app("testing", instance_path=str(tmp_path))
+    assert _auto_create_tables(app)
+    app.config["SQLALCHEMY_DATABASE_URI"] = "mysql+pymysql://u:p@tools.db.svc.wikimedia.cloud/x"
+    assert not _auto_create_tables(app)
+    app.config["AUTO_CREATE_TABLES"] = "true"
+    assert _auto_create_tables(app)

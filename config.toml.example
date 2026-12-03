@@ -33,11 +33,14 @@ WIKIMEDIA_CLIENT_SECRET = "your-oauth2-client-secret"
 OAUTH_CALLBACK_URL = "https://digitalt2commons.toolforge.org/wikicallback"
 
 # ── Database ─────────────────────────────────────────────────────────────────
-# ToolsDB (MariaDB). User and password are in $HOME/replica.my.cnf; create the
-# database once with:  mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
-#                        -e "CREATE DATABASE <user>__digitalt2commons"
+# ToolsDB (MariaDB). User and password are in $HOME/replica.my.cnf. Use a
+# database name WITHOUT "_p": "_p" databases are readable by every Toolforge
+# user. Create it, then run the migrations (see TOOLFORGE_DEPLOYMENT.md):
+#   mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
+#     -e "CREATE DATABASE s56884__digitalt2commons CHARACTER SET utf8mb4"
+#   flask --app wsgi init-db
 # Leave it out to use SQLite in instance/digitalt2commons.db.
-DATABASE_URL = "mysql+pymysql://<user>:<password>@tools.db.svc.wikimedia.cloud/<user>__digitalt2commons?charset=utf8mb4"
+DATABASE_URL = "mysql+pymysql://s56884:<password>@tools.db.svc.wikimedia.cloud/s56884__digitalt2commons?charset=utf8mb4"
 
 # Wikimedia user names that are always admins of this tool (comma-separated).
 ADMIN_USERS = "YourWikimediaUserName"

@@ -30,14 +30,18 @@ def create_app(config_name=None, instance_path=None):
         app.config["SESSION_CACHELIB"] = FileSystemCache(
             os.path.join(app.instance_path, "sessions"), threshold=2000, mode=0o600)
 
-    from app.extensions import db, dimu, server_session
+    from app.extensions import db, dimu, migrate, server_session
     server_session.init_app(app)
     dimu.init_app(app)
     db.init_app(app)
+    migrate.init_app(app, db, directory=os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "migrations"),
+        render_as_batch=True)  # lets migrations alter tables in SQLite too
 
     from app import models  # noqa: F401  (registers the tables)
-    with app.app_context():
-        db.create_all()
+    if _auto_create_tables(app):
+        with app.app_context():
+            db.create_all()
 
     from app import auth, settings
     app.before_request(auth.check_csrf)
@@ -70,15 +74,42 @@ def create_app(config_name=None, instance_path=None):
     return app
 
 
+# The migration that creates the tables of release 2.0.1.
+FIRST_REVISION = "0001_initial"
+
+
+def _auto_create_tables(app):
+    """SQLite (local, tests) gets its tables on start; a server database is
+    created and changed only by migrations (flask db upgrade)."""
+    setting = str(app.config.get("AUTO_CREATE_TABLES") or "").strip().lower()
+    if setting in ("1", "true", "yes", "on"):
+        return True
+    if setting in ("0", "false", "no", "off"):
+        return False
+    return app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite")
+
+
 def _register_commands(app):
     from app.extensions import db
     from app.models import User
 
     @app.cli.command("init-db")
     def init_db():
-        """Create the database tables (safe to run again)."""
-        db.create_all()
-        click.echo(f"Tables ready in {app.config['SQLALCHEMY_DATABASE_URI'].split('@')[-1]}")
+        """Bring the database up to date (safe to run again).
+
+        Runs the migrations in migrations/. A database whose tables were made
+        before migrations existed (by create_all) is first marked as being at
+        the first migration, so the later ones apply on top of it."""
+        from flask_migrate import stamp, upgrade
+        from sqlalchemy import inspect
+
+        tables = set(inspect(db.engine).get_table_names())
+        if "users" in tables and "alembic_version" not in tables:
+            stamp(revision=FIRST_REVISION)
+            click.echo(f"Existing tables marked as migration {FIRST_REVISION}.")
+        upgrade()
+        where = app.config["SQLALCHEMY_DATABASE_URI"].split("@")[-1]
+        click.echo(f"Database is up to date: {where}")
 
     @app.cli.command("make-admin")
     @click.argument("username")

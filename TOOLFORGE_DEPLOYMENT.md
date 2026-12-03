@@ -49,19 +49,61 @@ Fill in `FLASK_SECRET_KEY`, `DM_API_KEY`, `WIKIMEDIA_CLIENT_ID`, `WIKIMEDIA_CLIE
 
 ## 3b. Database (ToolsDB)
 
+The tool keeps users, uploads, the activity log and settings in a MariaDB database on ToolsDB.
+Your ToolsDB user name (e.g. `s56884`) and password are in `$HOME/replica.my.cnf`:
+
 ```bash
-mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
-  -e "CREATE DATABASE \`$(grep user $HOME/replica.my.cnf | cut -d= -f2 | tr -d " '")__digitalt2commons\`"
+cat $HOME/replica.my.cnf
 ```
 
-Put the URL in `config.toml` (user and password from `$HOME/replica.my.cnf`):
+**Use a private database.** On ToolsDB a database whose name ends in `_p` (such as
+`s56884__digitalt2commons_p`) can be read by **every Toolforge user**. This tool's database
+holds each user's upload history and activity log, and admins' notes and block reasons, so
+create it without `_p`:
+
+```bash
+mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
+  -e "CREATE DATABASE IF NOT EXISTS s56884__digitalt2commons CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+```
+
+(Replace `s56884` with your user from `replica.my.cnf`.) If you already made
+`s56884__digitalt2commons_p` and nothing is in it yet, you can drop it:
+
+```bash
+mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
+  -e "DROP DATABASE s56884__digitalt2commons_p"
+```
+
+Put the URL in `config.toml`, with the user and password from `replica.my.cnf`:
 
 ```toml
-DATABASE_URL = "mysql+pymysql://<user>:<password>@tools.db.svc.wikimedia.cloud/<user>__digitalt2commons?charset=utf8mb4"
+DATABASE_URL = "mysql+pymysql://s56884:<password>@tools.db.svc.wikimedia.cloud/s56884__digitalt2commons?charset=utf8mb4"
 ADMIN_USERS = "YourWikimediaUserName"
 ```
 
-The tables are created when the app starts.
+### Migrations
+
+The tables are created and changed by **migrations** (Flask-Migrate / Alembic, in
+`migrations/`), not when the app starts. Run them once now, and again after every update:
+
+```bash
+webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi init-db'
+```
+
+It prints `Database is up to date: tools.db.svc.wikimedia.cloud/s56884__digitalt2commons`.
+`init-db` runs all migrations that have not run yet and is safe to run any number of times.
+If the database already has the tables from an older version (made before migrations
+existed), it marks them as the first migration instead of creating them again.
+
+Make yourself an admin (or list your name in `ADMIN_USERS`):
+
+```bash
+webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi make-admin "YourWikimediaUserName"'
+```
+
+Other migration commands, run the same way (`flask --app wsgi db …`): `db current` shows the
+database's revision, `db history` lists the migrations, `db upgrade --sql` prints the SQL
+without running it.
 
 ## 4. uWSGI settings
 
@@ -104,6 +146,12 @@ git pull
 
 ```bash
 webservice python3.13 shell -- $HOME/www/python/venv/bin/pip install -r $HOME/www/python/src/requirements.txt
+```
+
+Run the migrations (always safe; needed when a release changes the database):
+
+```bash
+webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi init-db'
 ```
 
 ```bash

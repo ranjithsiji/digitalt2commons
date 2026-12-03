@@ -4,6 +4,7 @@ Created here without an app, so any module can import them without a
 circular import; create_app() binds each one with ``init_app(app)``.
 """
 from flask import current_app
+from flask_migrate import Migrate
 from flask_session import Session
 from flask_sqlalchemy import SQLAlchemy
 
@@ -15,6 +16,9 @@ server_session = Session()
 
 # Users, uploads, activity log and settings (see app/models.py).
 db = SQLAlchemy()
+
+# Database migrations (Alembic, in migrations/): "flask --app wsgi db upgrade".
+migrate = Migrate()
 
 
 class DigitaltMuseum:

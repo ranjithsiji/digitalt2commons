@@ -49,7 +49,13 @@ caption and structured data.
 SQLAlchemy with SQLite by default (`instance/digitalt2commons.db`) or MariaDB on Toolforge
 (ToolsDB) through `DATABASE_URL`. Tables: `users`, `uploads` (every upload attempt and its
 result), `activity` (logins, opened objects, searches, uploads, admin actions) and `settings`.
-Tables are created on start; `flask --app wsgi init-db` does the same by hand.
+Changes to the tables are **migrations** (Flask-Migrate / Alembic, in `migrations/`):
+
+- `flask --app wsgi init-db` brings any database up to date (run it after each deploy on
+  Toolforge; safe to repeat). Locally with SQLite, missing tables are also created on start
+  (`AUTO_CREATE_TABLES` overrides this).
+- After changing `app/models.py`, write a migration and check it:
+  `flask --app wsgi db migrate -m "what changed"`, then `flask --app wsgi db check`.
 
 Admins: users named in `ADMIN_USERS` are admins when they log in. You can also run:
 
@@ -105,7 +111,8 @@ environment variables, then `.env` (see `.env.example`).
 | `OAUTH_CALLBACK_URL` | `http://localhost:5000/wikicallback` locally, `https://<tool>.toolforge.org/wikicallback` on Toolforge |
 | `WIKIMEDIA_SCOPES` | Default `basic uploadfile createeditmovepage editpage` |
 | `USER_AGENT` | User-Agent sent to DigitaltMuseum and Wikimedia |
-| `DATABASE_URL` | SQLAlchemy URL; default SQLite in `instance/` |
+| `DATABASE_URL` | SQLAlchemy URL; default SQLite in `instance/`. On ToolsDB use a database name without `_p` (those are public) |
+| `AUTO_CREATE_TABLES` | Create missing tables on start; default only for SQLite (MariaDB uses `init-db`) |
 | `ADMIN_USERS` | Comma-separated Wikimedia user names that are always admins |
 | `SOURCE_URL`, `ISSUES_URL` | Links on the About page |
 | `COMMONS_TEMPLATES_EXTENDED` | `true` to use the new `{{DigitaltMuseum data}}` source template for every museum (only once it exists on Commons; see `commons_templates/README.md`) |

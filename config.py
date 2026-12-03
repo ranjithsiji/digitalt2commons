@@ -92,6 +92,9 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///digitalt2commons.db"
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Create missing tables when the app starts. Default: only for SQLite
+    # (local use). MariaDB on Toolforge uses migrations: flask db upgrade.
+    AUTO_CREATE_TABLES = os.environ.get("AUTO_CREATE_TABLES", "").strip().lower()
 
     # Wikimedia user names that are always admins (comma-separated).
     ADMIN_USERS = [n.strip() for n in os.environ.get("ADMIN_USERS", "").split(",") if n.strip()]
