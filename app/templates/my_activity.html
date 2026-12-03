@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action_label, target_link, pagination %}
+
+{% block title %}My activity – Digitalt → Commons{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="breadcrumbs">
+    <ul>
+        <li><a href="{{ url_for('dashboard.index') }}">My dashboard</a></li>
+        <li class="is-active"><a aria-current="page">Activity</a></li>
+    </ul>
+</nav>
+<div class="box">
+    <h1 class="title is-4">My activity</h1>
+    {% if page.items %}
+    <div class="table-container">
+        <table class="table is-fullwidth is-narrow is-hoverable">
+            <thead><tr><th>When (UTC)</th><th>What</th><th>Details</th></tr></thead>
+            <tbody>
+                {% for a in page.items %}
+                <tr>
+                    <td class="is-size-7 nowrap">{{ a.created_at|dt }}</td>
+                    <td>{{ action_label(a.action) }}</td>
+                    <td class="is-size-7">{{ a.detail or '' }}{% if a.target %}<br>{{ target_link(a.target) }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pagination(page, 'dashboard.activity') }}
+    {% else %}<p class="has-text-grey">Nothing yet.</p>{% endif %}
+</div>
+{% endblock %}

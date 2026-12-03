@@ -1,0 +1,141 @@
+from app import metadata
+from tests.conftest import NC_THING, PD_PHOTO
+
+
+def test_license_mapping():
+    norm = metadata.normalize_license_code
+    assert norm({"system": "CC", "code": "by-sa"}) == "by-sa"
+    assert norm({"system": "CC", "code": "CC BY-ND"}) == "by-nd"
+    assert norm({"system": "CC", "code": "CC0 1.0"}) == "cc0"
+    assert norm({"system": "CC", "code": "PDM"}) == "pdm"
+    assert norm({"system": "AC", "code": "1"}) == "copyright"
+    assert norm({"system": None, "code": "©"}) == "copyright"
+
+
+def test_image_license_wins():
+    artifact = dict(NC_THING, images=[{"mediaId": "a", "licenses": [
+        {"system": "CC", "code": "by"}]}])
+    lic = metadata.get_license(artifact, artifact["images"][0])
+    assert lic["key"] == "by" and lic["free"]
+
+
+def test_nonfree_license():
+    lic = metadata.get_license(NC_THING, NC_THING["images"][0])
+    assert not lic["free"] and lic["template"] is None
+
+
+def test_swedish_pd_photo_wikitext():
+    text = metadata.build_wikitext(PD_PHOTO)
+    assert "{{DigitaltMuseum Sweden|JÄM|JvmKDAM00787|collection=Järnvägsmuseets foton|" \
+           "id=021018179726|" in text
+    assert "{{PDMark-owner}}\n{{PD-Sweden-photo}}" in text
+    assert "{{sv|1=Bogserbåten" in text
+    assert "|date             = 1966" in text
+    assert "[[Category:" not in text  # the template categorizes
+
+
+def test_unknown_owner_falls_back_to_plain_link():
+    text = metadata.build_wikitext(NC_THING)
+    assert "{{DigitaltMuseum" not in text
+    assert "[https://digitaltmuseum.no/011023290718 DigitaltMuseum – Some Museum]" in text
+    assert "[[Category:Images from Digitalt Museum, Norway]]" in text
+    assert "Haakon Michael Harriss" in text  # photographer of the object photo
+    assert "Made by: Ola Hansen" in text
+    assert "Limklemme &#124; test" in text  # pipes escaped
+
+
+def test_extended_templates_cover_unknown_owner():
+    text = metadata.build_wikitext(NC_THING, extended_templates=True)
+    assert "{{DigitaltMuseum|XYZ|NFL.25695|id=011023290718|institution=Some Museum|" in text
+
+
+def test_filename():
+    assert metadata.make_filename(NC_THING) == "Limklemme - test - XYZ NFL.25695.jpg"
+    assert metadata.make_filename(NC_THING, 1).endswith("(2).jpg")
+    assert metadata.sanitize_filename("a/b:c#d[e]") == "a-b-c-d-e"
+    assert len(metadata.sanitize_filename("ø" * 300).encode()) <= 230
+
+
+def test_structured_data():
+    lic = metadata.get_license(PD_PHOTO, PD_PHOTO["images"][0])
+    claims = metadata.build_structured_data(PD_PHOTO, lic)["claims"]
+    props = [c["mainsnak"]["property"] for c in claims]
+    assert props == ["P7482", "P6216", "P1163", "P31", "P571"]
+    assert claims[4]["mainsnak"]["datavalue"]["value"]["time"] == "+1966-00-00T00:00:00Z"
+    assert claims[0]["qualifiers"]["P973"][0]["datavalue"]["value"] == \
+        "https://digitaltmuseum.se/021018179726"
+
+
+def test_cc_license_version():
+    art = {**NC_THING, "licenses": [{"code": "by-sa", "system": "CC"}]}
+    lic = metadata.get_license(art, {"licenses": []})
+    assert lic["label"] == "CC BY-SA 4.0" and lic["template"] == "{{Cc-by-sa-4.0}}"
+    assert lic["license_qid"] == "Q18199165"
+    lic = metadata.get_license(art, {"licenses": [{"code": "by-3.0", "system": "CC"}]})
+    assert lic["template"] == "{{Cc-by-3.0}}" and lic["license_qid"] == "Q14947546"
+    assert metadata.get_license(art, {}, cc_version="3.0")["template"] == "{{Cc-by-sa-3.0}}"
+
+
+GLASS_DETAILS = {
+    "measures": [{"measure": 300.0, "sort": 2, "type": "Höjd", "unit": "mm"},
+                 {"measure": 155.0, "sort": 1, "type": "Diameter", "unit": "mm"}],
+    "material": {"materials": [{"sort": 1, "material": "Glas"},
+                               {"sort": 2, "material": "Halvkristall"}]},
+    "technique": {"techniques": [{"sort": 1, "technique": "Friblåst"}]},
+    "inscriptions": [{"sort": 1, "type": "Signering", "text": 'Kosta Boda "Boogie"'}],
+}
+
+
+def test_object_details_go_in_description():
+    art = {**NC_THING, "licenses": [{"code": "by", "system": "CC"}],
+           "details": GLASS_DETAILS}
+    text = metadata.build_wikitext(art)
+    assert "Material: Glas; Halvkristall" in text
+    assert "Technique: Friblåst" in text
+    assert "Dimensions: Diameter: 155 mm; Höjd: 300 mm" in text
+    assert 'Inscription: Signering: Kosta Boda "Boogie"' in text
+    assert " |medium" not in text and "{{Cc-by-4.0}}" in text
+
+
+def test_photo_details_use_photograph_fields():
+    art = {**PD_PHOTO, "details": GLASS_DETAILS}
+    text = metadata.build_wikitext(art)
+    assert "|medium           = Glas, Halvkristall, Friblåst" in text
+    assert "Dimensions:" not in text
+
+
+def test_caption_and_creator():
+    art = {**NC_THING, "licenses": [{"code": "by", "system": "CC"}]}
+    image = {"mediaId": "x", "photographer": "Larsen, Kari", "licenses": []}
+    sd = metadata.build_structured_data(art, metadata.get_license(art, image), image,
+                                        caption="A glue clamp", caption_lang="en")
+    assert sd["labels"] == {"en": {"language": "en", "value": "A glue clamp"}}
+    creator = [c for c in sd["claims"] if c["mainsnak"]["property"] == "P170"][0]
+    assert creator["mainsnak"]["snaktype"] == "somevalue"
+    assert creator["qualifiers"]["P2093"][0]["datavalue"]["value"] == "Kari Larsen"
+    assert "labels" not in metadata.build_structured_data(art, metadata.get_license(art))
+    assert metadata.default_caption(PD_PHOTO) == \
+        'Bogserbåten "Simson". (Järnvägsmuseet, JvmKDAM00787)'
+
+
+def test_glass_object_description():
+    """Shapes from the live record 021026704191 (Kosta Boda glass sculpture)."""
+    art = {**NC_THING, "type": "Thing", "producer": None, "title": "Glasskulptur",
+           "owner": "S-KPS", "licenses": [{"code": "by", "system": "CC"}],
+           "description": ('Glasskulptur "Boogie".\nKonstnär: Gunnel Sahlin.\n\n'
+                           "Funktion: Glasskulptur"),
+           "subjects": [{"name": "Skulpturer"}, {"name": "Konst"}],
+           "names": [{"name": "Glasskulptur", "type": "name"}],
+           "history": {"events": [
+               {"eventType": "Produktion", "relatedPersons": [
+                   {"role": "Tillverkare", "name": "Kosta Boda AB"},
+                   {"role": "Designer/Formgivare", "name": "Sahlin, Gunnel"}],
+                "timespan": {"fromYear": 1989, "toYear": 1989}},
+               {"eventType": "Accession", "relatedPersons": [
+                   {"role": "Förvärvat från", "name": "Sahlin, Gunnel"}]}]}}
+    desc = metadata.build_description(art)
+    assert desc.startswith('{{sv|1=Glasskulptur "Boogie".<br />\nKonstnär: Gunnel Sahlin.'
+                           '<br />\nFunktion: Glasskulptur}}')
+    assert "Made by: Kosta Boda AB (Tillverkare), Gunnel Sahlin (Designer/Formgivare)" in desc
+    assert "Förvärvat" not in desc
+    assert "Subjects: Skulpturer, Konst" in desc and "{'name'" not in desc

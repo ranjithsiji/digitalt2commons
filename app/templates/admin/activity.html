@@ -1,0 +1,36 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import action_label, target_link, pagination %}
+{% block admin %}
+<form method="GET" class="box">
+    <div class="field is-grouped is-grouped-multiline">
+        <div class="control"><input class="input" name="user" value="{{ args.get('user', '') }}" placeholder="User" aria-label="User"></div>
+        <div class="control">
+            <div class="select"><select name="action" aria-label="Action">
+                <option value="">All actions</option>
+                {% for a in actions %}<option value="{{ a }}" {% if args.get('action') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+            </select></div>
+        </div>
+        <div class="control is-expanded"><input class="input" type="search" name="q" value="{{ args.get('q', '') }}" placeholder="Search details" aria-label="Search details"></div>
+        <div class="control"><button class="button is-primary">Filter</button></div>
+        {% if args %}<div class="control"><a class="button" href="{{ url_for('admin.activity') }}">Clear</a></div>{% endif %}
+    </div>
+</form>
+<div class="box">
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable is-narrow">
+            <thead><tr><th>When (UTC)</th><th>User</th><th>What</th><th>Details</th></tr></thead>
+            <tbody>
+                {% for a in page.items %}
+                <tr>
+                    <td class="is-size-7 nowrap">{{ a.created_at|dt('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td>{% if a.user %}<a href="{{ url_for('admin.user', user_id=a.user.id) }}">{{ a.user.username }}</a>{% else %}<span class="has-text-grey">–</span>{% endif %}</td>
+                    <td>{{ action_label(a.action) }}</td>
+                    <td class="is-size-7">{{ a.detail or '' }}{% if a.target %}<br>{{ target_link(a.target) }}{% endif %}</td>
+                </tr>
+                {% else %}<tr><td colspan="4" class="has-text-grey">No entries.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pagination(page, 'admin.activity') }}
+</div>
+{% endblock %}

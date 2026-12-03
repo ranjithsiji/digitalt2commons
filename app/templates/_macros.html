@@ -1,0 +1,52 @@
+{% macro status_tag(status) -%}
+{%- set cls = {'success': 'is-success', 'warning': 'is-warning', 'duplicate': 'is-info', 'failed': 'is-danger'} -%}
+<span class="tag {{ cls.get(status, 'is-light') }}">{{ status }}</span>
+{%- endmacro %}
+
+{% set ACTIONS = {
+    'login': ('fa-right-to-bracket', 'Logged in'),
+    'logout': ('fa-right-from-bracket', 'Logged out'),
+    'login_refused': ('fa-ban', 'Login refused'),
+    'login_expired': ('fa-clock', 'Login expired'),
+    'view_object': ('fa-eye', 'Opened object'),
+    'upload_success': ('fa-cloud-arrow-up', 'Uploaded'),
+    'upload_warning': ('fa-triangle-exclamation', 'Upload stopped by warnings'),
+    'upload_duplicate': ('fa-clone', 'Already on Commons'),
+    'upload_failed': ('fa-circle-xmark', 'Upload failed'),
+    'upload_limit': ('fa-hand', 'Daily limit reached'),
+    'admin_user': ('fa-user-gear', 'Changed a user'),
+    'admin_settings': ('fa-sliders', 'Changed settings'),
+} %}
+
+{% macro action_label(action) -%}
+{%- set icon, label = ACTIONS.get(action, ('fa-circle', action)) -%}
+<span class="icon-text"><span class="icon"><i class="fas {{ icon }}"></i></span><span>{{ label }}</span></span>
+{%- endmacro %}
+
+{% macro target_link(target) -%}
+{%- if target and target.startswith('http') -%}
+<a href="{{ target }}" target="_blank" rel="noopener" class="is-break-all">{{ target|replace('https://', '') }}</a>
+{%- elif target -%}{{ target }}{%- endif -%}
+{%- endmacro %}
+
+{% macro pagination(page, endpoint) -%}
+{% if page.pages > 1 %}
+{% set args = request.args.to_dict() %}
+<nav class="pagination is-small is-centered mt-4" role="navigation" aria-label="pagination">
+    {% if page.has_prev %}{% set _ = args.update(page=page.prev_num) %}
+    <a class="pagination-previous" href="{{ url_for(endpoint, **args) }}">Previous</a>
+    {% else %}<a class="pagination-previous" disabled>Previous</a>{% endif %}
+    {% if page.has_next %}{% set _ = args.update(page=page.next_num) %}
+    <a class="pagination-next" href="{{ url_for(endpoint, **args) }}">Next</a>
+    {% else %}<a class="pagination-next" disabled>Next</a>{% endif %}
+    <ul class="pagination-list">
+        {% for num in page.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if num %}{% set _ = args.update(page=num) %}
+        <li><a class="pagination-link {% if num == page.page %}is-current{% endif %}" href="{{ url_for(endpoint, **args) }}">{{ num }}</a></li>
+        {% else %}<li><span class="pagination-ellipsis">&hellip;</span></li>{% endif %}
+        {% endfor %}
+    </ul>
+</nav>
+<p class="has-text-centered is-size-7 has-text-grey">{{ page.total }} in all</p>
+{% endif %}
+{%- endmacro %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}{% if q %}{{ q }} – {% endif %}Search – Digitalt → Commons{% endblock %}
+
+{% macro search_url() -%}
+{%- set args = request.args.to_dict() -%}
+{%- set _ = args.pop('page', None) -%}
+{%- for key, value in kwargs.items() -%}
+{%- if value is none -%}{%- set _ = args.pop(key, None) -%}{%- else -%}{%- set _ = args.update({key: value}) -%}{%- endif -%}
+{%- endfor -%}
+{{ url_for('main.search', **args) }}
+{%- endmacro %}
+
+{% block content %}
+<form action="{{ url_for('main.search') }}" method="GET" role="search" class="mb-5">
+    <div class="search-bar">
+        <label class="search-toggle" title="Show only images Commons accepts">
+            <span class="switch">
+                <input type="checkbox" name="free" value="1" {% if free_only %}checked{% endif %}>
+                <span class="slider"></span>
+            </span>
+            <span>Free licenses only</span>
+        </label>
+        <input type="hidden" name="free" value="0" {% if free_only %}disabled{% endif %}>
+        {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
+        {% if artifact_type %}<input type="hidden" name="type" value="{{ artifact_type }}">{% endif %}
+        <div class="field-wrap">
+            <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" name="q" value="{{ q }}" placeholder="Search in DigitaltMuseum" aria-label="Search in DigitaltMuseum">
+        </div>
+        <button class="search-submit" type="submit">Search</button>
+    </div>
+</form>
+
+{% if error %}
+<div class="notification is-danger is-light">{{ error }}</div>
+{% endif %}
+
+{% if result %}
+<div class="columns">
+    <aside class="column is-3">
+        <div class="box">
+            <p class="heading">Country</p>
+            <ul class="facet-list mb-4">
+                {% for value, label in [(None, 'All'), ('no', 'Norway (.no)'), ('se', 'Sweden (.se)')] %}
+                <li><a class="{% if country == value %}is-active{% endif %}" href="{{ search_url(country=value) }}">{{ label }}</a></li>
+                {% endfor %}
+            </ul>
+            <p class="heading">Type</p>
+            <ul class="facet-list mb-4">
+                <li><a class="{% if not artifact_type %}is-active{% endif %}" href="{{ search_url(type=None) }}">All</a></li>
+                {% for value, count in result.facets.get('artifact.type', []) if value in types %}
+                <li><a class="{% if artifact_type == value %}is-active{% endif %}" href="{{ search_url(type=value) }}">
+                    {{ {'Thing': 'Object', 'Fineart': 'Fine art', 'Artdesign': 'Art & design'}.get(value, value) }}
+                    <span class="count">{{ '{:,}'.format(count) }}</span></a></li>
+                {% endfor %}
+            </ul>
+            <p class="heading">Museum</p>
+            <ul class="facet-list">
+                {% if owner %}<li><a href="{{ search_url(owner=None) }}">All museums</a></li>{% endif %}
+                {% for value, count in result.facets.get('identifier.owner', [])[:15] %}
+                <li><a class="{% if owner == value %}is-active{% endif %}" href="{{ search_url(owner=value) }}">
+                    {{ value }} <span class="count">{{ '{:,}'.format(count) }}</span></a></li>
+                {% endfor %}
+            </ul>
+        </div>
+    </aside>
+
+    <div class="column is-9">
+        <p class="mb-3">
+            <strong>{{ '{:,}'.format(result.total) }}</strong> objects with pictures
+            {% if free_only %}under a free license{% endif %}
+            {% if q %}for “{{ q }}”{% endif %}{% if owner %} at {{ owner }}{% endif %}.
+        </p>
+        {% if result.items %}
+        <div class="result-grid">
+            {% for item in result['items'] %}
+            <a class="result-card" href="{{ url_for('main.preview', unique_id=item.unique_id) }}">
+                <div class="result-img">
+                    {% if item.media_id %}<img src="{{ thumb(item.media_id) }}" alt="" loading="lazy">
+                    {% else %}<i class="fas fa-image fa-2x has-text-grey-light"></i>{% endif %}
+                </div>
+                <div class="result-body">
+                    <span class="result-title">{{ item.title|truncate(80, True, '…') }}</span>
+                    <span class="result-meta">
+                        {{ item.owner }}{% if item.identifier %} · {{ item.identifier|truncate(24, True, '…') }}{% endif %}
+                        {% if item.year %} · {{ item.year }}{% endif %}
+                    </span>
+                    {% if item.producer %}<span class="result-meta">{{ item.producer|truncate(40, True, '…') }}</span>{% endif %}
+                    <span class="tags">
+                        <span class="tag {{ 'is-success' if item.free else 'is-danger' }} is-light">{{ (item.license or 'No license')|replace('CC ', '') }}</span>
+                        {% if item.picture_count > 1 %}<span class="tag is-light" title="Images">{{ item.picture_count }} <i class="fas fa-images ml-1"></i></span>{% endif %}
+                        {% if item.unique_id in uploaded %}<span class="tag is-info is-light" title="Uploaded with this tool">on Commons</span>{% endif %}
+                    </span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% if pages > 1 %}
+        {% set p = result.page %}
+        <nav class="pagination is-small is-centered mt-5" role="navigation" aria-label="pagination">
+            {% if p > 1 %}<a class="pagination-previous" href="{{ search_url(page=p - 1) }}">Previous</a>
+            {% else %}<a class="pagination-previous" disabled>Previous</a>{% endif %}
+            {% if p < pages %}<a class="pagination-next" href="{{ search_url(page=p + 1) }}">Next</a>
+            {% else %}<a class="pagination-next" disabled>Next</a>{% endif %}
+            <ul class="pagination-list">
+                {% for n in range([1, p - 2]|max, [pages, p + 2]|min + 1) %}
+                <li><a class="pagination-link {% if n == p %}is-current{% endif %}" href="{{ search_url(page=n) }}">{{ n }}</a></li>
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="box has-text-centered has-text-grey">
+            Nothing found. Try other words{% if free_only %}, or switch off “Free licenses only” to see everything{% endif %}.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% elif not error %}
+<div class="box has-text-centered">
+    <p class="mb-2">Type a few words above to search DigitaltMuseum.</p>
+    <p class="is-size-7 has-text-grey">Tip: put words in quotes to search for a phrase, e.g. “Kosta Boda”.</p>
+</div>
+{% endif %}
+{% endblock %}

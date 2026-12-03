@@ -1,0 +1,18 @@
+<includeonly>{{#ifeq:{{DigitaltMuseum Sweden/normalize|{{{1|}}}}}|UNKNOWN
+ | {{#if:{{{institution|}}}{{{id|}}}||{{Error |Unknown source: "{{{1|}}}"! }}}}{{{institution|{{{1|}}}}}}
+ | {{#switch:{{DigitaltMuseum Sweden/normalize|{{{1}}}}}
+     |JÄM = Järnvägsmuseet
+     |SKA = Skansen
+   }}
+}}: image no. <!--
+ -->{{#if:{{{id|}}}
+   | [https://digitaltmuseum.se/{{urlencode:{{{id}}}|PATH}} {{{2|{{{id}}}}}}]
+   | [https://digitaltmuseum.se/search/?q=%22{{urlencode:{{{2|}}}|PATH}}%22 {{{2|}}}]
+ }}{{#if:{{{title|}}}|&#32;– ''{{{title}}}''}}<!--
+ -->{{#if:{{{collection|{{{3|}}}}}}|&#32;({{{collection|{{{3|}}}}}})}}<!--
+ -->{{#if:{{{license|}}}|&#32;– {{{license}}}}}, via digitaltmuseum.se.<!--
+ -->{{Iffile| [[Category:Images from Digitalt Museum, Sweden|{{PAGENAME}}]] <!--
+   -->{{#switch:{{DigitaltMuseum Sweden/normalize|{{{1|}}}}}
+     |JÄM = [[Category:Images from the Swedish Railway Museum|{{PAGENAME}}]]
+     |SKA = [[Category:images from Skansen|{{PAGENAME}}]]
+   }}}}</includeonly><noinclude>{{Documentation}}</noinclude>

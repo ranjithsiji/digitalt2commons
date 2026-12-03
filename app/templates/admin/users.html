@@ -1,0 +1,50 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import pagination %}
+{% block admin %}
+<form method="GET" class="box">
+    <div class="field is-grouped is-grouped-multiline">
+        <div class="control is-expanded">
+            <input class="input" type="search" name="q" value="{{ q }}" placeholder="Search user name" aria-label="Search user name">
+        </div>
+        <div class="control">
+            <div class="select"><select name="show" aria-label="Show">
+                <option value="">All users</option>
+                <option value="admins" {% if show == 'admins' %}selected{% endif %}>Admins</option>
+                <option value="blocked" {% if show == 'blocked' %}selected{% endif %}>Blocked</option>
+            </select></div>
+        </div>
+        <div class="control">
+            <div class="select"><select name="sort" aria-label="Sort by">
+                {% for value, label in [('last_login', 'Last login'), ('created', 'Newest'), ('uploads', 'Most uploads'), ('username', 'Name')] %}
+                <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select></div>
+        </div>
+        <div class="control"><button class="button is-primary">Filter</button></div>
+    </div>
+</form>
+
+<div class="box">
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable is-narrow">
+            <thead><tr><th>User</th><th>Role</th><th class="has-text-right">Uploads</th><th>Logins</th><th>Last login (UTC)</th><th>Joined</th></tr></thead>
+            <tbody>
+                {% for u, uploads in page.items %}
+                <tr>
+                    <td><a href="{{ url_for('admin.user', user_id=u.id) }}">{{ u.username }}</a></td>
+                    <td>
+                        {% if u.is_admin %}<span class="tag is-primary">admin</span>{% endif %}
+                        {% if u.is_blocked %}<span class="tag is-danger">blocked</span>{% endif %}
+                    </td>
+                    <td class="has-text-right">{{ uploads }}</td>
+                    <td>{{ u.login_count }}</td>
+                    <td class="is-size-7 nowrap">{{ u.last_login_at|dt }}</td>
+                    <td class="is-size-7 nowrap">{{ u.created_at|dt('%Y-%m-%d') }}</td>
+                </tr>
+                {% else %}<tr><td colspan="6" class="has-text-grey">No users found.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pagination(page, 'admin.users') }}
+</div>
+{% endblock %}

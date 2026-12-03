@@ -26,4 +26,23 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     }
+
+    // Dark / light mode: remember the choice in this browser.
+    const $toggle = document.getElementById('themeToggle');
+    if ($toggle) {
+        $toggle.addEventListener('click', () => {
+            const root = document.documentElement;
+            const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', next);
+            try { localStorage.setItem('theme', next); } catch (e) { /* private mode */ }
+        });
+    }
+
+    // Search forms: an unticked "Free licenses only" switch sends free=0.
+    document.querySelectorAll('input[name="free"][type="checkbox"]').forEach(($box) => {
+        const $off = $box.form && $box.form.querySelector('input[name="free"][type="hidden"]');
+        const sync = () => { if ($off) { $off.disabled = $box.checked; } };
+        $box.addEventListener('change', sync);
+        sync();
+    });
 });

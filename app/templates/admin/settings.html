@@ -1,0 +1,49 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<form method="POST" class="box">
+    {{ csrf_field() }}
+    <p class="mb-4 has-text-grey is-size-7">
+        Defaults come from config.toml / .env. A changed setting is stored in the database
+        and wins over the default until you reset it.
+    </p>
+    {% for f in fields %}
+    {% set value = (form.get(f.key, '') if form else values[f.key]) %}
+    <div class="field setting-row">
+        <div class="level is-mobile mb-1">
+            <div class="level-left">
+                {% if f.kind == 'bool' %}
+                <label class="checkbox has-text-weight-semibold">
+                    <input type="checkbox" name="{{ f.key }}" value="1" {% if value %}checked{% endif %}>
+                    {{ f.label }}
+                </label>
+                {% else %}
+                <label class="label mb-0" for="{{ f.key }}">{{ f.label }}</label>
+                {% endif %}
+            </div>
+            {% if f.key in updated %}
+            <div class="level-right is-size-7 has-text-grey">
+                changed by {{ updated[f.key].updated_by or '?' }}, {{ updated[f.key].updated_at|dt }}
+                <button class="button is-small is-text" name="reset" value="{{ f.key }}" formnovalidate>Reset</button>
+            </div>
+            {% endif %}
+        </div>
+        {% if f.kind == 'choice' %}
+        <div class="control"><div class="select"><select id="{{ f.key }}" name="{{ f.key }}">
+            {% for c in f.choices %}<option value="{{ c }}" {% if c == value %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select></div></div>
+        {% elif f.kind == 'int' %}
+        <div class="control"><input class="input is-narrow-input {% if errors.get(f.key) %}is-danger{% endif %}" type="number" id="{{ f.key }}" name="{{ f.key }}" value="{{ value }}" min="{{ f.minimum }}" max="{{ f.maximum }}"></div>
+        {% elif f.kind == 'lines' %}
+        <div class="control"><textarea class="textarea" id="{{ f.key }}" name="{{ f.key }}" rows="3">{{ value|join('\n') if value is not string else value }}</textarea></div>
+        {% elif f.kind == 'text' %}
+        <div class="control"><input class="input" id="{{ f.key }}" name="{{ f.key }}" value="{{ value }}" maxlength="500"></div>
+        {% endif %}
+        {% if errors.get(f.key) %}<p class="help is-danger">{{ errors[f.key] }}</p>
+        {% elif f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="field mt-5">
+        <button class="button is-primary"><span class="icon"><i class="fas fa-floppy-disk"></i></span><span>Save settings</span></button>
+    </div>
+</form>
+{% endblock %}

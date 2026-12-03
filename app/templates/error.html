@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ error.code }} {{ error.name }} – Digitalt → Commons{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-half has-text-centered">
+        <div class="box">
+            <p class="title is-1 has-text-grey-light">{{ error.code }}</p>
+            <h1 class="title is-4">{{ error.name }}</h1>
+            <p class="mb-4">
+                {% if error.code == 403 %}You do not have access to this page.
+                {% elif error.code == 404 %}This page does not exist.
+                {% else %}{{ error.description }}{% endif %}
+            </p>
+            <a class="button is-primary" href="{{ url_for('main.index') }}">Go to the start page</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
