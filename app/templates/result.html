@@ -4,34 +4,41 @@
 <div class="columns is-centered">
     <div class="column is-half has-text-centered">
         {% if success %}
-        <div class="notification is-success">
-            <span class="icon is-large">
+        <div class="notification is-success is-light">
+            <span class="icon is-large has-text-success">
                 <i class="fas fa-check-circle fa-3x"></i>
             </span>
-            <h2 class="title is-4">Upload Successful!</h2>
-            <p class="subtitle">Your file is now available on Wikimedia Commons</p>
+            <h2 class="title is-4 mt-3">Upload successful</h2>
+            <p class="subtitle is-6">{{ filename }}</p>
+            {% if sdc_warning %}
+            <p class="notification is-warning is-light has-text-left">{{ sdc_warning }}</p>
+            {% endif %}
 
-            <a href="{{ commons_url }}" class="button is-primary is-medium">
-                <span class="icon">
-                    <i class="fas fa-external-link-alt"></i>
-                </span>
-                <span>View on Commons</span>
-            </a>
+            <div class="buttons is-centered">
+                <a href="{{ commons_url }}" class="button is-primary" target="_blank" rel="noopener">
+                    <span class="icon"><i class="fas fa-external-link-alt"></i></span>
+                    <span>View on Commons</span>
+                </a>
+                <a href="{{ url_for('main.index') }}" class="button is-light">Upload another</a>
+            </div>
         </div>
         {% else %}
-        <div class="notification is-danger">
-            <span class="icon is-large">
+        <div class="notification is-danger is-light">
+            <span class="icon is-large has-text-danger">
                 <i class="fas fa-exclamation-triangle fa-3x"></i>
             </span>
-            <h2 class="title is-4">Upload Failed</h2>
-            <p class="subtitle">{{ error }}</p>
+            <h2 class="title is-4 mt-3">Upload failed</h2>
+            <p class="subtitle is-6">{{ error }}</p>
 
-            <a href="/" class="button is-info">
-                <span class="icon">
-                    <i class="fas fa-arrow-left"></i>
-                </span>
-                <span>Try Again</span>
-            </a>
+            <div class="buttons is-centered">
+                {% if unique_id %}
+                <a href="{{ url_for('main.preview', unique_id=unique_id) }}" class="button is-info">
+                    <span class="icon"><i class="fas fa-arrow-left"></i></span>
+                    <span>Back to the object</span>
+                </a>
+                {% endif %}
+                <a href="{{ url_for('main.index') }}" class="button is-light">Start over</a>
+            </div>
         </div>
         {% endif %}
     </div>

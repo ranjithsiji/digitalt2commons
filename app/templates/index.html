@@ -4,16 +4,20 @@
 <div class="columns is-centered">
     <div class="column is-half">
         <div class="box">
-            <h1 class="title has-text-centered">Upload Artifact</h1>
+            <h1 class="title has-text-centered">Upload an object to Commons</h1>
+            <p class="has-text-centered mb-4">
+                Paste the address of an object page from
+                <a href="https://digitaltmuseum.org/">digitaltmuseum.org</a>,
+                <a href="https://digitaltmuseum.no/">.no</a> or
+                <a href="https://digitaltmuseum.se/">.se</a>, or just its object number.
+            </p>
 
-            <form action="/process" method="POST">
+            <form action="{{ url_for('main.process_url') }}" method="POST">
                 <div class="field">
-                    <label class="label">Digitalt Museum URL</label>
+                    <label class="label" for="dm_url">DigitaltMuseum URL or id</label>
                     <div class="control has-icons-left">
-                        <input class="input" type="url" name="dm_url" required
-                            placeholder="https://digitaltmuseum.se/0210214909466/vas"
-                            pattern="https?://digitaltmuseum\.se/\d+/.*"
-                            title="Please enter a valid Digitalt Museum artifact URL">
+                        <input class="input" type="text" id="dm_url" name="dm_url" required autofocus
+                            placeholder="https://digitaltmuseum.se/021018179726/bogserbaten-simson">
                         <span class="icon is-small is-left">
                             <i class="fas fa-link"></i>
                         </span>
@@ -23,15 +27,17 @@
                 <div class="field">
                     <div class="control">
                         <button class="button is-primary is-fullwidth">
-                            <span class="icon">
-                                <i class="fas fa-upload"></i>
-                            </span>
-                            <span>Process Artifact</span>
+                            <span class="icon"><i class="fas fa-search"></i></span>
+                            <span>Fetch object</span>
                         </button>
                     </div>
                 </div>
             </form>
         </div>
+        <p class="is-size-7 has-text-grey has-text-centered">
+            Only images under a free license (CC BY, CC BY-SA, CC0 or Public Domain Mark)
+            can be uploaded to Wikimedia Commons.
+        </p>
     </div>
 </div>
 {% endblock %}

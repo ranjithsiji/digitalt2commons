@@ -1,0 +1,34 @@
+# config.toml.example — settings for Digitalt2Commons
+#
+# On Wikimedia Toolforge:
+#   cp config.toml.example config.toml
+#   chmod u=rw,go= config.toml      # readable by the tool account only
+#   nano config.toml                 # fill in the real values
+#
+# Locally you can use .env instead (see .env.example). config.toml wins over
+# .env and environment variables. It is in .gitignore: never commit it.
+
+FLASK_ENV = "production"
+# python3 -c "import secrets; print(secrets.token_hex(32))"
+FLASK_SECRET_KEY = "replace-with-a-long-random-secret"
+
+# ── DigitaltMuseum API (https://api.dimu.org/doc/public_api.html) ────────────
+DM_API_KEY = "your-dimu-api-key"
+# CC version for licenses the API gives without one (object pages show 4.0).
+DM_CC_VERSION = "4.0"
+
+# ── Wikimedia OAuth 2.0 ──────────────────────────────────────────────────────
+# Register at https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose/oauth2
+#   OAuth 2.0, confidential client, applicable project: commons.wikimedia.org
+#   Callback URL: https://<toolname>.toolforge.org/oauth_callback
+#   Grants: Basic rights, Upload new files, Create/edit/move pages, Edit existing pages
+WIKIMEDIA_CLIENT_ID = "your-oauth2-client-id"
+WIKIMEDIA_CLIENT_SECRET = "your-oauth2-client-secret"
+OAUTH_CALLBACK_URL = "https://digitalt2commons.toolforge.org/oauth_callback"
+
+# Contact for the User-Agent Wikimedia and DigitaltMuseum see.
+USER_AGENT = "Digitalt2Commons/1.0 (https://digitalt2commons.toolforge.org)"
+
+# Use {{DigitaltMuseum}} / {{DigitaltMuseum Sweden}} for every owner, once the
+# extended templates in commons_templates/ are live on Commons.
+COMMONS_TEMPLATES_EXTENDED = false

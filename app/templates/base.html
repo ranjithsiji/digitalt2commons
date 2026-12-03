@@ -11,26 +11,49 @@
 </head>
 
 <body>
-    <!-- Navigation -->
-    <nav class="navbar is-primary" role="navigation">
+    <nav class="navbar is-primary" role="navigation" aria-label="main navigation">
         <div class="container">
             <div class="navbar-brand">
-                <a class="navbar-item is-size-4 has-text-weight-bold" href="/">
+                <a class="navbar-item is-size-4 has-text-weight-bold" href="{{ url_for('main.index') }}">
                     Digitalt → Commons
                 </a>
+                <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="mainNavbar">
+                    <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+                </a>
+            </div>
+            <div id="mainNavbar" class="navbar-menu">
+                <div class="navbar-end">
+                    {% if logged_in %}
+                    <div class="navbar-item">
+                        <span class="icon"><i class="fas fa-user"></i></span>
+                        <span>{{ wm_user or 'Logged in' }}</span>
+                    </div>
+                    <div class="navbar-item">
+                        <form method="POST" action="{{ url_for('main.logout') }}">
+                            <button class="button is-small is-light">Log out</button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="navbar-item">
+                        <a class="button is-small is-light" href="{{ url_for('main.login') }}">
+                            <span class="icon"><i class="fab fa-wikipedia-w"></i></span>
+                            <span>Log in to Commons</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </nav>
 
-    <!-- Main Content -->
     <section class="section">
         <div class="container">
             {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
             <div class="notification-container">
                 {% for category, message in messages %}
-                <div class="notification is-{{ 'success' if category == 'success' else 'danger' }}">
-                    <button class="delete"></button>
+                <div class="notification is-{{ {'success': 'success', 'info': 'info', 'warning': 'warning'}.get(category, 'danger') }}">
+                    <button class="delete" aria-label="close"></button>
                     {{ message }}
                 </div>
                 {% endfor %}
@@ -42,10 +65,9 @@
         </div>
     </section>
 
-    <!-- Footer -->
     <footer class="footer">
         <div class="content has-text-centered">
-            <p>Not affiliated with Digitalt Museum or Wikimedia Foundation</p>
+            <p>Not affiliated with DigitaltMuseum or the Wikimedia Foundation.</p>
         </div>
     </footer>
 

@@ -208,3 +208,6 @@ __marimo__/
 
 #Node
 node_modules/
+# Private notes and runtime data
+exclude/
+config.toml
