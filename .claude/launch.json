@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "flask",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "flask", "--app", "wsgi", "run", "--debug", "--port", "5000"],
+      "port": 5000
+    }
+  ]
+}
