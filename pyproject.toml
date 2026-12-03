@@ -7,7 +7,9 @@ requires-python = ">=3.11"
 dependencies = [
     "flask>=3.1.1",
     "flask-session>=0.8.0",
+    "flask-sqlalchemy>=3.1",
     "gunicorn>=27.0.1",
+    "pymysql>=1.1",
     "python-dotenv>=1.1.1",
     "requests>=2.32.4",
     "werkzeug>=3.1.3",

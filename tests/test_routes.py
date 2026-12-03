@@ -99,10 +99,9 @@ def test_full_flow(client):
 
 
 @responses.activate
-def test_upload_warning_shown(client):
+def test_upload_warning_shown(client, login_as):
     responses.get(API, json=PD_PHOTO)
-    with client.session_transaction() as s:
-        s["wm_token"] = {"access_token": "AT", "refresh_token": "RT", "expires_at": 9e12}
+    login_as()
     responses.get("https://mm.dimu.org/image/0231yxCPjBKh", body=b"jpeg",
                   content_type="image/jpeg")
     responses.get(COMMONS, json={"query": {"tokens": {"csrftoken": "tok"},

@@ -27,6 +27,34 @@ UUID_RE = re.compile(
 )
 
 
+# artifact.ingress.license values (Solr) of licenses Commons accepts. The
+# index has several spellings of the same license.
+FREE_LICENSE_VALUES = ("CC by", "CC by-sa", "CC pdm", "CC CC0 1.0", "CC CC0", "CC PDM",
+                       "CC BY-SA", "CC CC BY-SA", "CC BY", "CC cc0")
+
+_SOLR_SPECIAL = re.compile(r'([+\-!(){}\[\]^"~*?:\\/]|&&|\|\|)')
+
+
+def solr_escape(text):
+    return _SOLR_SPECIAL.sub(r"\\\1", text)
+
+
+def solr_query(text):
+    """Free text from a search box as a Solr query: every word must match.
+    Balanced double quotes keep a phrase; all other syntax is escaped."""
+    text = " ".join((text or "").split())
+    if not text:
+        return "*:*"
+    parts = re.split(r'("[^"]+")', text) if text.count('"') % 2 == 0 else [text]
+    out = []
+    for part in parts:
+        if part.startswith('"') and part.endswith('"') and len(part) > 2:
+            out.append('"' + solr_escape(part[1:-1]) + '"')
+        else:
+            out.extend(solr_escape(w) for w in part.split())
+    return " AND ".join(w for w in out if w) or "*:*"
+
+
 class DigitaltMuseumError(ValueError):
     """Raised when an artifact cannot be found or fetched."""
 
@@ -216,6 +244,58 @@ class DigitaltMuseumClient:
         if fq:
             params["fq"] = fq
         return self._get_json(self.base_url + "solr/select", params)
+
+    def search_artifacts(self, text, page=1, rows=24, free_only=True, country=None,
+                         artifact_type=None, owner=None):
+        """Search for objects with pictures, for the search page.
+
+        Returns ``{"total", "page", "rows", "items": [...], "facets": {...}}``;
+        each item has unique_id, title, owner, type, license, media_id, ...
+        """
+        page = max(1, int(page or 1))
+        rows = max(1, min(int(rows or 24), 100))
+        fq = ["artifact.hasPictures:true"]
+        if free_only:
+            fq.append("artifact.ingress.license:(" + " OR ".join(
+                f'"{v}"' for v in FREE_LICENSE_VALUES) + ")")
+        if country == "se":
+            fq.append("identifier.owner:S-*")
+        elif country == "no":
+            fq.append("-identifier.owner:S-*")
+        if artifact_type:
+            fq.append(f'artifact.type:"{solr_escape(artifact_type)}"')
+        if owner:
+            fq.append(f'identifier.owner:"{solr_escape(owner)}"')
+        params = {"q": solr_query(text), "wt": "json", "rows": rows,
+                  "start": (page - 1) * rows, "fq": fq, "facet": "true",
+                  "facet.field": ["artifact.type", "identifier.owner"],
+                  "facet.mincount": 1, "facet.limit": 40}
+        data = self._get_json(self.base_url + "solr/select", params)
+        response = data.get("response") or {}
+        items = []
+        for doc in response.get("docs") or []:
+            licenses = doc.get("artifact.ingress.license") or []
+            items.append({
+                "unique_id": doc.get("artifact.uniqueId"),
+                "title": doc.get("artifact.ingress.title") or doc.get("identifier.id"),
+                "identifier": doc.get("identifier.id"),
+                "owner": doc.get("identifier.owner"),
+                "type": doc.get("artifact.type"),
+                "producer": doc.get("artifact.ingress.producer"),
+                "place": doc.get("artifact.ingress.production.place"),
+                "year": doc.get("artifact.ingress.production.fromYear"),
+                "license": licenses[0] if licenses else None,
+                "free": any(v in FREE_LICENSE_VALUES for v in licenses),
+                "media_id": doc.get("artifact.defaultMediaIdentifier"),
+                "picture_count": doc.get("artifact.pictureCount") or 0,
+                "dimension": doc.get("artifact.defaultPictureDimension"),
+            })
+        facets = {}
+        for field, values in ((data.get("facet_counts") or {}).get("facet_fields") or {}).items():
+            facets[field] = [(values[i], values[i + 1]) for i in range(0, len(values) - 1, 2)
+                             if values[i + 1]]
+        return {"total": response.get("numFound", 0), "page": page, "rows": rows,
+                "items": [i for i in items if i["unique_id"]], "facets": facets}
 
     def get_owners(self):
         return self._get_json(self.base_url + "owners")

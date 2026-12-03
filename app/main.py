@@ -1,14 +1,17 @@
 import hashlib
 import os
 import re
+from datetime import timedelta
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
                    request, session, url_for)
 
-from app import metadata
-from app.dm_api import DigitaltMuseumClient, DigitaltMuseumError
+from app import auth, metadata, settings
+from app.auth import current_user
+from app.dm_api import DigitaltMuseumClient, DigitaltMuseumError, parse_artifact_reference
 from app.drafts import DraftStore
-from app.extensions import dimu
+from app.extensions import db, dimu
+from app.models import Upload, utcnow
 from app.uploader import AuthExpired, CommonsError, WikimediaUploader
 
 bp = Blueprint("main", __name__)
@@ -24,10 +27,6 @@ def dm_client():
 
 def drafts():
     return DraftStore(os.path.join(current_app.instance_path, "drafts"))
-
-
-def logged_in():
-    return bool(session.get("wm_token"))
 
 
 def uploader():
@@ -46,11 +45,6 @@ def _lang_code(value):
     return value if re.fullmatch(r"[a-z]{2,3}(-[a-z0-9]{2,8})*", value) else ""
 
 
-@bp.app_context_processor
-def inject_user():
-    return {"wm_user": session.get("wm_user"), "logged_in": logged_in()}
-
-
 def _load_artifact(unique_id):
     """The simple_json record plus ``details`` (measures, materials,
     techniques, inscriptions) from the full record."""
@@ -65,8 +59,44 @@ def _load_artifact(unique_id):
 
 
 def _license(artifact, image):
-    return metadata.get_license(artifact, image,
-                                current_app.config.get("DM_CC_VERSION", "4.0"))
+    return metadata.get_license(artifact, image, settings.get("cc_version"))
+
+
+def _categories(artifact):
+    """The usual categories plus the admin's extra ones."""
+    cats = metadata.build_categories(artifact, settings.get("commons_templates_extended"))
+    return cats + [c for c in settings.get("extra_categories") if c not in cats]
+
+
+def _uploads_today(user):
+    since = utcnow() - timedelta(days=1)
+    return user.uploads.filter(Upload.status == "success",
+                               Upload.created_at >= since).count()
+
+
+def _record_upload(user, artifact, image, image_index, license_info, status, *,
+                   filename=None, message=None, commons_url=None, caption=None,
+                   sdc_added=False, file_bytes=None):
+    """Keep the attempt in the uploads table and the activity log."""
+    try:
+        row = Upload(
+            user_id=user.id, status=status, message=(message or None),
+            unique_id=artifact["unique_id"], owner=artifact.get("owner"),
+            identifier=(artifact.get("identifier") or "")[:255] or None,
+            object_title=(artifact.get("title") or "")[:500] or None,
+            object_url=metadata.object_url(artifact),
+            media_id=(image or {}).get("mediaId"), image_index=image_index,
+            license=license_info.get("label"), filename=filename,
+            commons_url=commons_url, caption=caption or None, sdc_added=sdc_added,
+            size_bytes=len(file_bytes) if file_bytes else None,
+            sha1=hashlib.sha1(file_bytes).hexdigest() if file_bytes else None)
+        db.session.add(row)
+        db.session.commit()
+    except Exception:  # noqa: BLE001  (the upload itself must not fail on this)
+        current_app.logger.exception("Could not record upload of %s", filename)
+        db.session.rollback()
+    auth.log(f"upload_{status}", message, target=commons_url or filename or
+             metadata.object_url(artifact), user=user)
 
 
 def _build_preview(artifact, image_index, draft=None, warnings=None):
@@ -77,17 +107,20 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
     caption = metadata.default_caption(artifact)
     caption_lang = metadata.language_of(artifact)
     wikitext = metadata.build_wikitext(
-        artifact, image, license_info,
-        extended_templates=current_app.config["COMMONS_TEMPLATES_EXTENDED"])
-    add_sdc = True
+        artifact, image, license_info, categories=_categories(artifact),
+        extended_templates=settings.get("commons_templates_extended"))
+    add_sdc = settings.get("add_sdc_default")
     if draft and draft.get("unique_id") == artifact["unique_id"] \
             and draft.get("image_index") == image_index:
         filename, wikitext = draft["filename"], draft["wikitext"]
-        add_sdc = draft.get("add_sdc", True)
+        add_sdc = draft.get("add_sdc", add_sdc)
         caption = draft.get("caption", caption)
         caption_lang = draft.get("caption_lang", caption_lang)
 
     notes = []
+    if not settings.get("uploads_enabled"):
+        notes.append("Uploads are switched off at the moment. You can still prepare "
+                     "the description.")
     if license_info["key"] == "pdm" and not metadata.suggest_pd_reason(artifact):
         notes.append("This image has a Public Domain Mark. {{PDMark-owner}} is not a "
                      "license on Commons, so add a public domain template that explains "
@@ -110,6 +143,56 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
 @bp.route("/")
 def index():
     return render_template("index.html")
+
+
+SEARCH_TYPES = ["Photograph", "Thing", "Fineart", "Artdesign", "Building", "Architecture"]
+
+
+@bp.route("/search")
+def search():
+    """Search DigitaltMuseum. A pasted object link or id goes straight to its preview."""
+    text = request.args.get("q", "").strip()
+    if text:
+        try:
+            parse_artifact_reference(text)
+        except DigitaltMuseumError:
+            pass
+        else:
+            try:
+                artifact = dm_client().get_artifact_by_reference(text)
+            except DigitaltMuseumError as exc:
+                flash(str(exc), "error")
+                return redirect(url_for("main.index"))
+            return redirect(url_for("main.preview", unique_id=artifact["unique_id"]))
+
+    free_only = request.args.get("free", "1") != "0"
+    country = request.args.get("country") if request.args.get("country") in ("no", "se") else None
+    artifact_type = request.args.get("type") if request.args.get("type") in SEARCH_TYPES else None
+    owner = request.args.get("owner", "").strip()[:32] or None
+    page = request.args.get("page", 1, type=int)
+    result, error = None, None
+    if text or owner:
+        try:
+            result = dm_client().search_artifacts(text, page=page, free_only=free_only,
+                                                  country=country, artifact_type=artifact_type,
+                                                  owner=owner)
+        except DigitaltMuseumError as exc:
+            error = str(exc)
+    uploaded = set()
+    if result and result["items"]:
+        ids = [i["unique_id"] for i in result["items"]]
+        uploaded = {u for (u,) in db.session.query(Upload.unique_id)
+                    .filter(Upload.unique_id.in_(ids), Upload.status == "success")}
+        if current_user() is not None and page == 1:
+            auth.log("search", f"{text or owner} ({result['total']} results)")
+    pages = 0
+    if result:
+        # Solr pages deep results slowly; 100 pages is plenty for browsing.
+        pages = min(100, -(-result["total"] // result["rows"]))
+    return render_template("search.html", q=text, result=result, error=error,
+                           free_only=free_only, country=country, artifact_type=artifact_type,
+                           owner=owner, types=SEARCH_TYPES, uploaded=uploaded, pages=pages,
+                           thumb=DigitaltMuseumClient.thumbnail_url)
 
 
 @bp.route("/process", methods=["POST"])
@@ -148,7 +231,21 @@ def preview(unique_id):
     ctx = _build_preview(artifact, image_index, draft,
                          warnings=(draft or {}).get("warnings")
                          if draft and draft.get("unique_id") == unique_id else None)
+    _log_view(artifact)
     return render_template("preview.html", **ctx)
+
+
+def _log_view(artifact):
+    """Log the objects a logged-in user opens, once per object per session."""
+    if current_user() is None:
+        return
+    seen = session.get("viewed") or []
+    if artifact["unique_id"] in seen:
+        return
+    session["viewed"] = (seen + [artifact["unique_id"]])[-50:]
+    title = artifact.get("title") or artifact["unique_id"]
+    auth.log("view_object", f"{title} ({artifact.get('owner')})",
+             target=metadata.object_url(artifact))
 
 
 @bp.route("/upload/<unique_id>", methods=["POST"])
@@ -185,22 +282,37 @@ def upload(unique_id):
     if not wikitext:
         flash("The file description cannot be empty.", "error")
         return back
-    if not logged_in():
+    user = current_user()
+    if user is None:
         session["after_login"] = url_for("main.preview", unique_id=unique_id)
         flash("Log in to Wikimedia Commons, then press Upload again.", "info")
         return redirect(url_for("main.login"))
+    if not settings.get("uploads_enabled") and not user.is_admin:
+        flash("Uploads are switched off at the moment. Please try again later.", "error")
+        return back
+    limit = settings.get("daily_upload_limit")
+    if limit and not user.is_admin and _uploads_today(user) >= limit:
+        auth.log("upload_limit", f"Daily limit of {limit} reached", user=user)
+        flash(f"You have reached the limit of {limit} uploads in 24 hours.", "error")
+        return back
+    record = dict(user=user, artifact=artifact, image=image, image_index=image_index,
+                  license_info=license_info, filename=filename, caption=draft["caption"])
 
     try:
         file_bytes, content_type = dm_client().download_image(image["mediaId"])
     except DigitaltMuseumError as exc:
+        _record_upload(status="failed", message=f"Download: {exc}", **record)
         flash(str(exc), "error")
         return back
+    record["file_bytes"] = file_bytes
 
     ignore = bool(request.form.get("ignore_warnings"))
     if not ignore:
         dupes = WikimediaUploader.find_duplicates(
             hashlib.sha1(file_bytes).hexdigest(), current_app.config["USER_AGENT"])
         if dupes:
+            _record_upload(status="duplicate", message="Already on Commons: " + ", ".join(dupes),
+                           **record)
             draft["warnings"] = {"duplicate": dupes}
             store.save(draft, session["draft_id"])
             flash("This image is already on Commons.", "error")
@@ -214,13 +326,14 @@ def upload(unique_id):
                            ignore_warnings=ignore, content_type=content_type)
     except AuthExpired as exc:
         current_app.logger.warning("Commons auth expired: %s", exc)
-        for key in ("wm_token", "wm_user"):
-            session.pop(key, None)
+        auth.log("login_expired", str(exc), user=user)
+        auth.end_session()
         session["after_login"] = url_for("main.preview", unique_id=unique_id)
         flash("Your Commons login has expired. Log in again, then press Upload.", "error")
         return redirect(url_for("main.login"))
     except CommonsError as exc:
         current_app.logger.error("Upload failed: %s", exc)
+        _record_upload(status="failed", message=str(exc), **record)
         _save_token(up)
         return render_template("result.html", success=False, error=str(exc),
                                unique_id=unique_id)
@@ -228,6 +341,7 @@ def upload(unique_id):
     _save_token(up)
     if result.get("result") == "Warning":
         warnings = result.get("warnings") or {}
+        _record_upload(status="warning", message=", ".join(sorted(warnings)), **record)
         draft["warnings"] = warnings
         store.save(draft, session["draft_id"])
         flash("Commons returned warnings; the file was not uploaded.", "error")
@@ -245,6 +359,10 @@ def upload(unique_id):
     store.delete(session.pop("draft_id", None))
     commons_url = result.get("imageinfo", {}).get("descriptionurl") or \
         f"https://commons.wikimedia.org/wiki/File:{final_name.replace(' ', '_')}"
+    record["filename"] = final_name
+    _record_upload(status="success", message=sdc_warning, commons_url=commons_url,
+                   sdc_added=bool(draft["add_sdc"] or draft["caption"]) and not sdc_warning,
+                   **record)
     return render_template("result.html", success=True, commons_url=commons_url,
                            filename=final_name, object_url=metadata.object_url(artifact),
                            sdc_warning=sdc_warning)
@@ -261,8 +379,11 @@ def login():
     return redirect(auth_url)
 
 
+@bp.route("/wikicallback")
 @bp.route("/oauth_callback")
 def oauth_callback():
+    """OAuth 2 redirect target. The registered consumer uses /wikicallback;
+    /oauth_callback is kept for consumers registered with that path."""
     pending = session.pop("oauth_state", None)
     code = request.args.get("code")
     if request.args.get("error"):
@@ -273,19 +394,37 @@ def oauth_callback():
         return redirect(url_for("main.index"))
     up = WikimediaUploader(current_app.config)
     try:
-        session["wm_token"] = up.fetch_token(code, pending[1])
-        session["wm_user"] = up.get_username()
+        token = up.fetch_token(code, pending[1])
+        profile = up.get_profile()
     except CommonsError as exc:
         current_app.logger.error("OAuth callback failed: %s", exc)
         flash(str(exc), "error")
         return redirect(url_for("main.index"))
-    flash(f"Logged in to Commons as {session.get('wm_user') or 'you'}.", "success")
-    return redirect(session.pop("after_login", None) or url_for("main.index"))
+    user, problem = auth.record_login(profile)
+    if problem:
+        auth.end_session()
+        flash(problem, "error")
+        return redirect(url_for("main.index"))
+    session["wm_token"] = token
+    session["wm_user"] = user.username
+    session["user_id"] = user.id
+    flash(f"Logged in to Commons as {user.username}.", "success")
+    return redirect(session.pop("after_login", None) or url_for("dashboard.index"))
 
 
 @bp.route("/logout", methods=["POST"])
 def logout():
-    for key in ("wm_token", "wm_user", "oauth_state"):
-        session.pop(key, None)
+    if current_user() is not None:
+        auth.log("logout")
+    auth.end_session()
     flash("Logged out.", "success")
     return redirect(url_for("main.index"))
+
+
+@bp.route("/about")
+def about():
+    from app.metadata import LICENSES
+    free = [label for label, _, is_free, _, _ in LICENSES.values() if is_free]
+    return render_template("about.html", free_licenses=free,
+                           source_url=current_app.config.get("SOURCE_URL"),
+                           issues_url=current_app.config.get("ISSUES_URL"))

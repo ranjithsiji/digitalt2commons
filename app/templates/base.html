@@ -1,50 +1,91 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>{% block title %}Digitalt → Commons{% endblock %}</title>
+    <script>
+        // Set the theme before the page paints, so there is no light flash in dark mode.
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem('theme'); } catch (e) {}
+            var dark = saved ? saved === 'dark'
+                : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bulma.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='fonts/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
 
 <body>
-    <nav class="navbar is-primary" role="navigation" aria-label="main navigation">
+    <nav class="navbar site-header" role="navigation" aria-label="main navigation">
         <div class="container">
             <div class="navbar-brand">
-                <a class="navbar-item is-size-4 has-text-weight-bold" href="{{ url_for('main.index') }}">
-                    Digitalt → Commons
+                <a class="navbar-item brand" href="{{ url_for('main.index') }}" aria-label="Digitalt2Commons home">
+                    <span class="brand-mark" aria-hidden="true">D<span>2</span>C</span>
+                    <span class="brand-name">Digitalt2Commons</span>
                 </a>
                 <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="mainNavbar">
                     <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
                 </a>
             </div>
             <div id="mainNavbar" class="navbar-menu">
-                <div class="navbar-end">
-                    {% if logged_in %}
-                    <div class="navbar-item">
-                        <span class="icon"><i class="fas fa-user"></i></span>
-                        <span>{{ wm_user or 'Logged in' }}</span>
-                    </div>
-                    <div class="navbar-item">
-                        <form method="POST" action="{{ url_for('main.logout') }}">
-                            <button class="button is-small is-light">Log out</button>
-                        </form>
+                <div class="navbar-start header-links">
+                    <a class="navbar-item {% if request.endpoint == 'main.search' %}is-active{% endif %}" href="{{ url_for('main.search') }}">Search</a>
+                    <a class="navbar-item {% if request.endpoint in ('main.index', 'main.preview') %}is-active{% endif %}" href="{{ url_for('main.index') }}#upload">Upload</a>
+                    {% if current_user %}
+                    <a class="navbar-item {% if request.endpoint and request.endpoint.startswith('dashboard.') %}is-active{% endif %}" href="{{ url_for('dashboard.index') }}">My dashboard</a>
+                    {% if current_user.is_admin %}
+                    <a class="navbar-item {% if request.endpoint and request.endpoint.startswith('admin.') %}is-active{% endif %}" href="{{ url_for('admin.index') }}">Admin</a>
+                    {% endif %}
+                    {% endif %}
+                    <a class="navbar-item {% if request.endpoint == 'main.about' %}is-active{% endif %}" href="{{ url_for('main.about') }}">About</a>
+                </div>
+                <div class="navbar-end header-actions">
+                    <a class="navbar-item header-action" href="{{ url_for('main.search') }}">
+                        <i class="fas fa-magnifying-glass" aria-hidden="true"></i><span>Search</span>
+                    </a>
+                    <button type="button" class="navbar-item header-action theme-toggle" id="themeToggle"
+                        aria-label="Switch between dark and light mode" title="Dark / light mode">
+                        <i class="fas fa-moon" aria-hidden="true"></i><i class="fas fa-sun" aria-hidden="true"></i>
+                        <span class="theme-label-light">Dark</span><span class="theme-label-dark">Light</span>
+                    </button>
+                    {% if current_user %}
+                    <div class="navbar-item has-dropdown is-hoverable">
+                        <a class="navbar-link is-arrowless header-action" href="{{ url_for('dashboard.index') }}">
+                            <i class="fas fa-circle-user" aria-hidden="true"></i><span>{{ current_user.username|truncate(18, True, '…') }}</span>
+                        </a>
+                        <div class="navbar-dropdown is-right">
+                            <a class="navbar-item" href="{{ url_for('dashboard.index') }}">My dashboard</a>
+                            <a class="navbar-item" href="{{ current_user.commons_url }}" target="_blank" rel="noopener">My Commons user page</a>
+                            <hr class="navbar-divider">
+                            <form method="POST" action="{{ url_for('main.logout') }}" class="navbar-item">
+                                {{ csrf_field() }}
+                                <button class="button is-small is-fullwidth">Log out</button>
+                            </form>
+                        </div>
                     </div>
                     {% else %}
-                    <div class="navbar-item">
-                        <a class="button is-small is-light" href="{{ url_for('main.login') }}">
-                            <span class="icon"><i class="fab fa-wikipedia-w"></i></span>
-                            <span>Log in to Commons</span>
-                        </a>
-                    </div>
+                    <a class="navbar-item header-action" href="{{ url_for('main.login') }}">
+                        <img class="commons-logo" src="{{ commons_logo }}" alt="" width="20" height="27">
+                        <span>Log in</span>
+                    </a>
                     {% endif %}
                 </div>
             </div>
         </div>
     </nav>
+
+    {% if announcement %}
+    <div class="notification is-{{ announcement_level }} is-light announcement mb-0">
+        <div class="container">{{ announcement }}</div>
+    </div>
+    {% endif %}
 
     <section class="section">
         <div class="container">
@@ -66,8 +107,12 @@
     </section>
 
     <footer class="footer">
-        <div class="content has-text-centered">
-            <p>Not affiliated with DigitaltMuseum or the Wikimedia Foundation.</p>
+        <div class="content has-text-centered is-size-7">
+            <p>
+                <a href="{{ url_for('main.about') }}">About Digitalt2Commons</a>
+                {% if app_version %}· version {{ app_version }}{% endif %}
+                · Not affiliated with DigitaltMuseum or the Wikimedia Foundation.
+            </p>
         </div>
     </footer>
 

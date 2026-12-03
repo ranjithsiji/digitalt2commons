@@ -97,6 +97,7 @@
             {% endif %}
 
             <form method="POST" action="{{ url_for('main.upload', unique_id=artifact.unique_id) }}">
+                {{ csrf_field() }}
                 <input type="hidden" name="image_index" value="{{ image_index }}">
 
                 <div class="field">
@@ -148,7 +149,7 @@
                 <div class="buttons">
                     <button class="button is-primary is-medium" {% if not license_info.free %}disabled{% endif %}>
                         <span class="icon"><i class="fas fa-upload"></i></span>
-                        <span>{{ 'Upload to Commons' if logged_in else 'Log in and upload' }}</span>
+                        <span>{{ 'Upload to Commons' if current_user else 'Log in and upload' }}</span>
                     </button>
                     <a href="{{ url_for('main.index') }}" class="button is-light is-medium">Start over</a>
                 </div>

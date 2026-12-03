@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Admin – Digitalt → Commons{% endblock %}
+{% block content %}
+<div class="tabs is-boxed admin-tabs">
+    <ul>
+        {% for endpoint, icon, label in [
+            ('admin.index', 'fa-chart-simple', 'Overview'),
+            ('admin.users', 'fa-users', 'Users'),
+            ('admin.activity', 'fa-list-ul', 'Activity log'),
+            ('admin.uploads', 'fa-images', 'Uploads'),
+            ('admin.app_settings', 'fa-sliders', 'Settings')] %}
+        <li class="{% if request.endpoint == endpoint or (endpoint == 'admin.users' and request.endpoint == 'admin.user') %}is-active{% endif %}">
+            <a href="{{ url_for(endpoint) }}"><span class="icon is-small"><i class="fas {{ icon }}"></i></span><span>{{ label }}</span></a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% block admin %}{% endblock %}
+{% endblock %}

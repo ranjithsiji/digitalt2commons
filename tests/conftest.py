@@ -17,6 +17,26 @@ def client(app):
     return app.test_client()
 
 
+@pytest.fixture
+def login_as(app, client):
+    """login_as("Name", admin=False) -> User: a logged-in session for a user."""
+    from app.extensions import db
+    from app.models import User
+
+    def login(username="Tester", admin=False):
+        with app.app_context():
+            user = User.query.filter_by(username=username).first() or User(username=username)
+            user.is_admin = admin
+            db.session.add(user)
+            db.session.commit()
+            user_id = user.id
+        with client.session_transaction() as s:
+            s["wm_token"] = {"access_token": "AT", "refresh_token": "RT", "expires_at": 9e12}
+            s["user_id"] = user_id
+        return user_id
+    return login
+
+
 PD_PHOTO = {
     "unique_id": "021018179726", "identifier": "JvmKDAM00787", "owner": "S-JVM",
     "type": "Photograph", "title": 'Bogserbåten "Simson".', "producer": None,

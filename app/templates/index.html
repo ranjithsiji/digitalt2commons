@@ -1,43 +1,66 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="columns is-centered">
-    <div class="column is-half">
-        <div class="box">
-            <h1 class="title has-text-centered">Upload an object to Commons</h1>
-            <p class="has-text-centered mb-4">
-                Paste the address of an object page from
-                <a href="https://digitaltmuseum.org/">digitaltmuseum.org</a>,
-                <a href="https://digitaltmuseum.no/">.no</a> or
-                <a href="https://digitaltmuseum.se/">.se</a>, or just its object number.
-            </p>
-
-            <form action="{{ url_for('main.process_url') }}" method="POST">
-                <div class="field">
-                    <label class="label" for="dm_url">DigitaltMuseum URL or id</label>
-                    <div class="control has-icons-left">
-                        <input class="input" type="text" id="dm_url" name="dm_url" required autofocus
-                            placeholder="https://digitaltmuseum.se/021018179726/bogserbaten-simson">
-                        <span class="icon is-small is-left">
-                            <i class="fas fa-link"></i>
-                        </span>
-                    </div>
-                </div>
-
-                <div class="field">
-                    <div class="control">
-                        <button class="button is-primary is-fullwidth">
-                            <span class="icon"><i class="fas fa-search"></i></span>
-                            <span>Fetch object</span>
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-        <p class="is-size-7 has-text-grey has-text-centered">
-            Only images under a free license (CC BY, CC BY-SA, CC0 or Public Domain Mark)
-            can be uploaded to Wikimedia Commons.
-        </p>
-    </div>
+<div class="home-hero has-text-centered">
+    <h1 class="hero-title">
+        Bring <span class="grad-blue">museum treasures</span><br>
+        to <span class="grad-green">Wikimedia Commons</span>
+    </h1>
+    <p class="subtitle is-6 mt-4">
+        Find freely licensed images on DigitaltMuseum (Norway and Sweden) and upload them with their
+        museum data in a few clicks.
+    </p>
 </div>
+
+<section class="home-block" aria-labelledby="search-label">
+    <p class="block-label" id="search-label">
+        <span class="icon"><i class="fas fa-magnifying-glass"></i></span> Search DigitaltMuseum
+    </p>
+    <form action="{{ url_for('main.search') }}" method="GET" role="search">
+        <div class="search-bar">
+            <label class="search-toggle" title="Show only images Commons accepts">
+                <span class="switch">
+                    <input type="checkbox" name="free" value="1" checked id="freeOnly">
+                    <span class="slider"></span>
+                </span>
+                <span>Free licenses only</span>
+            </label>
+            <input type="hidden" name="free" value="0" disabled id="freeOff">
+            <div class="field-wrap">
+                <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" name="q" placeholder="Search in DigitaltMuseum, e.g. Kosta glass, tugboat, Oslo 1900"
+                    aria-label="Search in DigitaltMuseum" autofocus>
+            </div>
+            <button class="search-submit" type="submit">Search</button>
+        </div>
+    </form>
+    <p class="block-help">
+        Searches photographs, objects and art from museums on digitaltmuseum.no and digitaltmuseum.se.
+    </p>
+</section>
+
+<section class="home-block" id="upload" aria-labelledby="upload-label">
+    <p class="block-label" id="upload-label">
+        <span class="icon"><i class="fas fa-cloud-arrow-up"></i></span> Upload from a link
+    </p>
+    <form action="{{ url_for('main.process_url') }}" method="POST">
+        {{ csrf_field() }}
+        <div class="search-bar upload-bar">
+            <div class="field-wrap">
+                <i class="fas fa-link" aria-hidden="true"></i>
+                <input type="text" id="dm_url" name="dm_url" required
+                    placeholder="https://digitaltmuseum.se/021018179726/bogserbaten-simson"
+                    aria-label="DigitaltMuseum URL or object id">
+            </div>
+            <button class="search-submit" type="submit">Fetch object</button>
+        </div>
+    </form>
+    <p class="block-help">
+        Paste the address of an object page from
+        <a href="https://digitaltmuseum.org/" target="_blank" rel="noopener">digitaltmuseum.org</a>,
+        <a href="https://digitaltmuseum.no/" target="_blank" rel="noopener">.no</a> or
+        <a href="https://digitaltmuseum.se/" target="_blank" rel="noopener">.se</a>, or just its object number.
+        Only images under a free license (CC BY, CC BY-SA, CC0 or Public Domain Mark) can be uploaded.
+    </p>
+</section>
 {% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}About – Digitalt → Commons{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-8-desktop">
+        <div class="box content">
+            <h1 class="title">About Digitalt2Commons</h1>
+            <p class="subtitle is-6">
+                Upload freely licensed images from DigitaltMuseum to Wikimedia Commons, with their museum
+                data, in a few clicks.
+            </p>
+
+            <p>
+                <a href="https://digitaltmuseum.org/" target="_blank" rel="noopener">DigitaltMuseum</a>
+                publishes millions of photographs and museum objects from Norwegian and Swedish museums
+                (<a href="https://digitaltmuseum.no/" target="_blank" rel="noopener">digitaltmuseum.no</a>,
+                <a href="https://digitaltmuseum.se/" target="_blank" rel="noopener">digitaltmuseum.se</a>).
+                Many of them are under licenses that allow reuse anywhere. This tool copies such an image to
+                <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a>,
+                the free media repository behind Wikipedia, together with a description built from the
+                museum's own record, so it can be found and used in Wikipedia articles.
+            </p>
+
+            <h2 class="title is-4">How it works</h2>
+            <ol>
+                <li><strong>Paste a link.</strong> Any object page from digitaltmuseum.org, .no or .se
+                    (also museum sub-sites such as <code>digitaltmuseum.no/mh/…</code>), or just the
+                    object number.</li>
+                <li><strong>Check the preview.</strong> The tool reads the object from the
+                    <a href="https://api.dimu.org/doc/public_api.html" target="_blank" rel="noopener">DigitaltMuseum API</a>:
+                    title, description, makers, dates, places, materials, techniques, dimensions,
+                    inscriptions, subjects, the museum and its collection, the identifier and the license.
+                    It suggests a file name, a caption and a complete file description, all of which you can
+                    edit. Objects with several images let you pick one.</li>
+                <li><strong>Log in with your Wikimedia account.</strong> Login uses Wikimedia's own
+                    OAuth 2.0 page: the tool never sees your password. The files are uploaded under your
+                    name, so you stay the uploader on Commons.</li>
+                <li><strong>Upload.</strong> The tool downloads the image at its highest available
+                    resolution from DigitaltMuseum's image server, checks that it is not already on Commons,
+                    uploads it and adds the caption and structured data.</li>
+            </ol>
+
+            <h2 class="title is-4">Licenses</h2>
+            <p>
+                Commons only accepts free content. The tool uploads images under
+                {% for label in free_licenses %}<strong>{{ label }}</strong>{{ ', ' if not loop.last }}{% endfor %}.
+                Images under non-commercial (NC) or no-derivatives (ND) licenses, or marked as in copyright,
+                are shown but cannot be uploaded.
+            </p>
+            <p>
+                DigitaltMuseum's API gives CC BY and CC BY-SA without a version; the object pages show
+                version 4.0, which the tool uses unless the record says otherwise. Images with a Public Domain
+                Mark get <code>{{ '{{PDMark-owner}}' }}</code> and a suggested reason why they are in the public
+                domain (for example <code>{{ '{{PD-Sweden-photo}}' }}</code>). Please check the license and
+                reason before uploading: you are responsible for what you upload.
+            </p>
+
+            <h2 class="title is-4">What ends up on Commons</h2>
+            <ul>
+                <li>A <code>{{ '{{Photograph}}' }}</code> description in the museum's language: photographer,
+                    title, description, date, place, institution, collection, identifier, a link to the object
+                    page and to the full-resolution image.</li>
+                <li>The <code>{{ '{{DigitaltMuseum}}' }}</code> or <code>{{ '{{DigitaltMuseum Sweden}}' }}</code>
+                    source template for museums those templates support, with the museum's category.</li>
+                <li>The license template, and a caption plus structured data: source (the object page),
+                    copyright status, license, file type, creator and, for photographs, the year.</li>
+            </ul>
+
+            <h2 class="title is-4">Your data</h2>
+            <p>When you log in, the tool keeps in its database:</p>
+            <ul>
+                <li>your Wikimedia user name and global user id, when you first and last logged in and how
+                    often;</li>
+                <li>each upload you try: the DigitaltMuseum object, the Commons file name and link, license,
+                    caption and whether it worked;</li>
+                <li>an activity log of logins, the objects you open and your uploads.</li>
+            </ul>
+            <p>
+                You can see all of it on <a href="{{ url_for('dashboard.index') }}">My dashboard</a>.
+                The tool's admins can see it too, to help users and to keep the tool working. The tool does
+                not store IP addresses or passwords. Your Wikimedia login token is kept on the server only
+                for your session (at most a day) and is deleted when you log out.
+                Uploads themselves are public on Commons, like all edits on Wikimedia projects.
+            </p>
+
+            <h2 class="title is-4">Credits</h2>
+            <ul>
+                <li>Images and data: the museums publishing on DigitaltMuseum, through the DigitaltMuseum API
+                    and image server. Each image's license and credit come from the museum.</li>
+                <li>Wikimedia Commons and the Wikimedia OAuth and Action APIs.</li>
+                <li>Built with Flask, Bulma and Font Awesome. Hosted on Wikimedia Toolforge.</li>
+            </ul>
+            <p class="is-size-7 has-text-grey">
+                Digitalt2Commons is a volunteer tool. It is not affiliated with DigitaltMuseum, the museums
+                or the Wikimedia Foundation.
+            </p>
+
+            <h2 class="title is-4">Source code and problems</h2>
+            <p>
+                {% if source_url %}<a href="{{ source_url }}" target="_blank" rel="noopener">Source code</a>{% endif %}
+                {% if issues_url %} · <a href="{{ issues_url }}" target="_blank" rel="noopener">Report a problem</a>{% endif %}
+                {% if app_version %} · version {{ app_version }}{% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

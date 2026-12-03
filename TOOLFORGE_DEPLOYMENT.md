@@ -30,7 +30,7 @@ Propose it at
 
 - OAuth 2.0, confidential client
 - Applicable project: `commons.wikimedia.org`
-- Callback URL: `https://<tool>.toolforge.org/oauth_callback`
+- Callback URL: `https://<tool>.toolforge.org/wikicallback`
 - Grants: Basic rights, Upload new files, Create/edit/move pages, Edit existing pages
 
 Keep the client id and secret for the next step.
@@ -46,6 +46,22 @@ nano config.toml
 
 Fill in `FLASK_SECRET_KEY`, `DM_API_KEY`, `WIKIMEDIA_CLIENT_ID`, `WIKIMEDIA_CLIENT_SECRET`,
 `OAUTH_CALLBACK_URL` and `USER_AGENT`. `config.toml` is in `.gitignore`.
+
+## 3b. Database (ToolsDB)
+
+```bash
+mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
+  -e "CREATE DATABASE \`$(grep user $HOME/replica.my.cnf | cut -d= -f2 | tr -d " '")__digitalt2commons\`"
+```
+
+Put the URL in `config.toml` (user and password from `$HOME/replica.my.cnf`):
+
+```toml
+DATABASE_URL = "mysql+pymysql://<user>:<password>@tools.db.svc.wikimedia.cloud/<user>__digitalt2commons?charset=utf8mb4"
+ADMIN_USERS = "YourWikimediaUserName"
+```
+
+The tables are created when the app starts.
 
 ## 4. uWSGI settings
 

@@ -79,6 +79,27 @@ class Config:
     # (its object pages show CC BY / BY-SA as 4.0).
     DM_CC_VERSION = os.environ.get("DM_CC_VERSION", "4.0")
 
+    # Database: SQLite in instance/ by default (a relative sqlite path is
+    # relative to the instance folder). On Toolforge use ToolsDB, e.g.
+    # mysql+pymysql://USER:PASSWORD@tools.db.svc.wikimedia.cloud/USER__digitalt2commons
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///digitalt2commons.db"
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Wikimedia user names that are always admins (comma-separated).
+    ADMIN_USERS = [n.strip() for n in os.environ.get("ADMIN_USERS", "").split(",") if n.strip()]
+
+    CSRF_ENABLED = True
+
+    # Shown on the about page.
+    SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/Ranjithsiji/digitalt2commons")
+    ISSUES_URL = os.environ.get("ISSUES_URL", SOURCE_URL + "/issues")
+    VERSION = "1.0.0"
+    # Wikimedia Commons logo (served by Wikimedia) for the login buttons.
+    COMMONS_LOGO_URL = os.environ.get(
+        "COMMONS_LOGO_URL",
+        "https://upload.wikimedia.org/wikipedia/commons/4/4a/Commons-logo.svg")
+
     # Sessions are kept on the server (instance/sessions, see create_app):
     # OAuth 2 tokens are long JWTs and would overflow a 4 KB cookie.
     SESSION_TYPE = "cachelib"
@@ -102,6 +123,10 @@ class ProductionConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SECRET_KEY = "test"
+    SQLALCHEMY_DATABASE_URI = "sqlite://"
+    SQLALCHEMY_ENGINE_OPTIONS = {}
+    ADMIN_USERS = []
+    CSRF_ENABLED = False  # tests/test_admin.py turns it on to test it
 
 
 config = {

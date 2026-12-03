@@ -21,6 +21,34 @@ caption and structured data.
    and existing file names, then adds the caption and structured data (source, copyright status,
    license, creator, date).
 
+## Features
+
+- **Search** DigitaltMuseum (free licenses only by default; filter by country, type and museum),
+  or paste an object link, from the two blocks on the home page.
+- **Preview and upload** with full-resolution image, editable file name, caption and wikitext.
+- **My dashboard** for every user: their uploads (with status and links), statistics and activity.
+- **Admin screen**: overview with statistics, users (make admin, block with a reason, notes),
+  activity log (filter and search), all uploads (filter, CSV export) and app settings.
+- **App settings** an admin can change without a deploy: switch uploads off, close the tool to
+  new users, an announcement banner, a daily upload limit per user, the default CC version,
+  extended templates, extra categories for every upload, structured data on by default.
+- **Dark and light mode** (follows the system, remembered per browser) and an **About** page.
+
+## Database
+
+SQLAlchemy with SQLite by default (`instance/digitalt2commons.db`) or MariaDB on Toolforge
+(ToolsDB) through `DATABASE_URL`. Tables: `users`, `uploads` (every upload attempt and its
+result), `activity` (logins, opened objects, searches, uploads, admin actions) and `settings`.
+Tables are created on start; `flask --app wsgi init-db` does the same by hand.
+
+Admins: users named in `ADMIN_USERS` are admins when they log in. You can also run:
+
+```bash
+uv run flask --app wsgi make-admin "Your user name"
+```
+
+The tool stores no IP addresses or passwords; see the About page.
+
 ## Development (uv)
 
 The project uses [uv](https://docs.astral.sh/uv/).
@@ -64,9 +92,12 @@ environment variables, then `.env` (see `.env.example`).
 | `DM_API_KEY` | DigitaltMuseum API key (`demo` works for testing, with limits) |
 | `DM_CC_VERSION` | CC version for licenses the API gives without one (default `4.0`) |
 | `WIKIMEDIA_CLIENT_ID`, `WIKIMEDIA_CLIENT_SECRET` | Wikimedia OAuth 2.0 consumer |
-| `OAUTH_CALLBACK_URL` | `http://localhost:5000/oauth_callback` locally, `https://<tool>.toolforge.org/oauth_callback` on Toolforge |
+| `OAUTH_CALLBACK_URL` | `http://localhost:5000/wikicallback` locally, `https://<tool>.toolforge.org/wikicallback` on Toolforge |
 | `WIKIMEDIA_SCOPES` | Default `basic uploadfile createeditmovepage editpage` |
 | `USER_AGENT` | User-Agent sent to DigitaltMuseum and Wikimedia |
+| `DATABASE_URL` | SQLAlchemy URL; default SQLite in `instance/` |
+| `ADMIN_USERS` | Comma-separated Wikimedia user names that are always admins |
+| `SOURCE_URL`, `ISSUES_URL` | Links on the About page |
 | `COMMONS_TEMPLATES_EXTENDED` | `true` to use the DigitaltMuseum templates for every owner (only after the extended templates are live) |
 
 ### Wikimedia OAuth 2.0 consumer
@@ -93,7 +124,9 @@ point, `wsgi.py` the one for `flask run` and gunicorn (`Procfile`).
 | `app/dm_api.py` | DigitaltMuseum API client (search, records, images) |
 | `app/metadata.py` | Record → file name, wikitext, license, caption, structured data |
 | `app/uploader.py` | OAuth 2.0 (PKCE) and Commons upload / structured data |
-| `app/main.py` | Routes |
+| `app/main.py` | Home, search, preview, upload, login and about routes |
+| `app/dashboard.py`, `app/admin.py` | My dashboard and the admin screens |
+| `app/models.py`, `app/settings.py`, `app/auth.py` | Database tables, runtime settings, users / CSRF / activity log |
 | `app/extensions.py` | Shared extensions (server-side sessions, DigitaltMuseum client) |
 | `app/drafts.py` | Upload drafts kept on disk across the login round trip |
 | `commons_templates/` | Proposed extensions of the Commons DigitaltMuseum templates (not live) |

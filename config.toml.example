@@ -20,11 +20,24 @@ DM_CC_VERSION = "4.0"
 # ── Wikimedia OAuth 2.0 ──────────────────────────────────────────────────────
 # Register at https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose/oauth2
 #   OAuth 2.0, confidential client, applicable project: commons.wikimedia.org
-#   Callback URL: https://<toolname>.toolforge.org/oauth_callback
+#   Callback URL: https://<toolname>.toolforge.org/wikicallback
 #   Grants: Basic rights, Upload new files, Create/edit/move pages, Edit existing pages
 WIKIMEDIA_CLIENT_ID = "your-oauth2-client-id"
 WIKIMEDIA_CLIENT_SECRET = "your-oauth2-client-secret"
-OAUTH_CALLBACK_URL = "https://digitalt2commons.toolforge.org/oauth_callback"
+OAUTH_CALLBACK_URL = "https://digitalt2commons.toolforge.org/wikicallback"
+
+# ── Database ─────────────────────────────────────────────────────────────────
+# ToolsDB (MariaDB). User and password are in $HOME/replica.my.cnf; create the
+# database once with:  mariadb --defaults-file=$HOME/replica.my.cnf -h tools.db.svc.wikimedia.cloud \
+#                        -e "CREATE DATABASE <user>__digitalt2commons"
+# Leave it out to use SQLite in instance/digitalt2commons.db.
+DATABASE_URL = "mysql+pymysql://<user>:<password>@tools.db.svc.wikimedia.cloud/<user>__digitalt2commons?charset=utf8mb4"
+
+# Wikimedia user names that are always admins of this tool (comma-separated).
+ADMIN_USERS = "YourWikimediaUserName"
+
+# Shown on the about page.
+SOURCE_URL = "https://github.com/Ranjithsiji/digitalt2commons"
 
 # Contact for the User-Agent Wikimedia and DigitaltMuseum see.
 USER_AGENT = "Digitalt2Commons/1.0 (https://digitalt2commons.toolforge.org)"

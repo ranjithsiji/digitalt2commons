@@ -5,11 +5,15 @@ circular import; create_app() binds each one with ``init_app(app)``.
 """
 from flask import current_app
 from flask_session import Session
+from flask_sqlalchemy import SQLAlchemy
 
 from app.dm_api import DigitaltMuseumClient
 
 # Server-side sessions (the cookie holds only a session id).
 server_session = Session()
+
+# Users, uploads, activity log and settings (see app/models.py).
+db = SQLAlchemy()
 
 
 class DigitaltMuseum:

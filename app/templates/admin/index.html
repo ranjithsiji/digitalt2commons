@@ -1,0 +1,77 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import action_label, target_link %}
+{% block admin %}
+<div class="columns is-multiline">
+    {% for label, value, icon, link in [
+        ('Users', users.total, 'fa-users', url_for('admin.users')),
+        ('Active this week', users.active_week, 'fa-user-clock', url_for('admin.users', sort='last_login')),
+        ('Uploaded files', stats.success, 'fa-cloud-arrow-up', url_for('admin.uploads', status='success')),
+        ('Uploaded this week', week, 'fa-calendar-week', url_for('admin.uploads', status='success')),
+        ('Failed uploads', stats.failed, 'fa-circle-xmark', url_for('admin.uploads', status='failed')),
+        ('Already on Commons', stats.duplicate, 'fa-clone', url_for('admin.uploads', status='duplicate')),
+        ('Admins', users.admins, 'fa-user-shield', url_for('admin.users', show='admins')),
+        ('Blocked users', users.blocked, 'fa-ban', url_for('admin.users', show='blocked'))] %}
+    <div class="column is-3-desktop is-6-tablet">
+        <a class="box stat-box" href="{{ link }}">
+            <p class="heading">{{ label }}</p>
+            <p class="title"><span class="icon-text"><span class="icon"><i class="fas {{ icon }}"></i></span><span>{{ value }}</span></span></p>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="columns">
+    <div class="column is-7">
+        <div class="box">
+            <h2 class="title is-5">Uploads, last 14 days</h2>
+            <div class="bar-chart" role="img" aria-label="Successful uploads per day for the last 14 days">
+                {% for day, count in days %}
+                <div class="bar-col" title="{{ day|dt('%a %Y-%m-%d') }}: {{ count }}">
+                    <span class="bar-value">{{ count or '' }}</span>
+                    <div class="bar" style="height: {{ (count / max_day * 100)|round(1) }}%"></div>
+                    <span class="bar-label">{{ day|dt('%d') }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="box">
+            <div class="level is-mobile mb-2">
+                <div class="level-left"><h2 class="title is-5">Latest activity</h2></div>
+                <div class="level-right"><a class="is-size-7" href="{{ url_for('admin.activity') }}">Full log</a></div>
+            </div>
+            <ul class="activity-list">
+                {% for a in recent %}
+                <li>
+                    {{ action_label(a.action) }}
+                    {% if a.user %}· <a href="{{ url_for('admin.user', user_id=a.user.id) }}">{{ a.user.username }}</a>{% endif %}
+                    <span class="is-size-7 has-text-grey">{{ a.created_at|dt }}</span>
+                    {% if a.detail %}<br><span class="is-size-7">{{ a.detail }}</span>{% endif %}
+                </li>
+                {% else %}<li class="has-text-grey">Nothing yet.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="column is-5">
+        <div class="box">
+            <h2 class="title is-5">Top uploaders</h2>
+            <table class="table is-fullwidth is-narrow">
+                <tbody>
+                    {% for u, n in top_users %}
+                    <tr><td><a href="{{ url_for('admin.user', user_id=u.id) }}">{{ u.username }}</a></td><td class="has-text-right">{{ n }}</td></tr>
+                    {% else %}<tr><td class="has-text-grey">No uploads yet.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="box">
+            <h2 class="title is-5">Top museums</h2>
+            <table class="table is-fullwidth is-narrow">
+                <tbody>
+                    {% for owner, n in top_owners %}
+                    <tr><td><a href="{{ url_for('admin.uploads', owner=owner) }}">{{ owner }}</a></td><td class="has-text-right">{{ n }}</td></tr>
+                    {% else %}<tr><td class="has-text-grey">No uploads yet.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

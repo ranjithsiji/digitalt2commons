@@ -5,7 +5,7 @@ Register a consumer at
 https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose/oauth2
 with grants "Basic rights", "Upload new files" and "Edit existing pages"
 (the last one is needed for structured data), and the callback URL
-``http://localhost:5000/oauth_callback`` (or your deployed URL).
+``http://localhost:5000/wikicallback`` (or your deployed URL).
 """
 import base64
 import hashlib
@@ -107,12 +107,19 @@ class WikimediaUploader:
         self.token_changed = True
         return self.token
 
+    def get_profile(self):
+        """The Wikimedia OAuth profile: ``sub`` (global user id), ``username``,
+        ``blocked``, ``groups`` and so on."""
+        try:
+            r = requests.get(f"{self.oauth_base}/resource/profile", timeout=30,
+                             headers=self._headers())
+            r.raise_for_status()
+            return r.json()
+        except (requests.RequestException, ValueError) as exc:
+            raise CommonsError(f"Could not read your Wikimedia profile: {exc}") from exc
+
     def get_username(self):
-        r = requests.get(f"{self.oauth_base}/resource/profile", timeout=30,
-                         headers=self._headers())
-        if r.ok:
-            return r.json().get("username")
-        return None
+        return self.get_profile().get("username")
 
     # -- Action API --------------------------------------------------------
     def _headers(self):

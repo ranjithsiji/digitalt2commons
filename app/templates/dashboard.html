@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_tag, action_label, target_link, pagination %}
+
+{% block title %}My dashboard – Digitalt → Commons{% endblock %}
+
+{% block content %}
+<div class="level">
+    <div class="level-left">
+        <div>
+            <h1 class="title">My dashboard</h1>
+            <p class="subtitle is-6">
+                {{ user.username }}
+                {% if user.is_admin %}<span class="tag is-primary ml-1">admin</span>{% endif %}
+                · member since {{ user.created_at|dt('%Y-%m-%d') }}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <a class="button is-primary" href="{{ url_for('main.index') }}">
+            <span class="icon"><i class="fas fa-upload"></i></span><span>Upload an image</span>
+        </a>
+    </div>
+</div>
+
+<div class="columns is-multiline">
+    {% for key, label, icon, cls in [
+        ('total', 'Upload attempts', 'fa-list', ''),
+        ('success', 'Uploaded', 'fa-cloud-arrow-up', 'has-text-success'),
+        ('duplicate', 'Already on Commons', 'fa-clone', 'has-text-info'),
+        ('failed', 'Failed', 'fa-circle-xmark', 'has-text-danger')] %}
+    <div class="column is-3-desktop is-6-tablet">
+        <a class="box stat-box" href="{{ url_for('dashboard.index', status=None if key == 'total' else key) }}">
+            <p class="heading">{{ label }}</p>
+            <p class="title {{ cls }}">
+                <span class="icon-text"><span class="icon"><i class="fas {{ icon }}"></i></span>
+                    <span>{{ stats[key] }}</span></span>
+            </p>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="columns">
+    <div class="column is-8">
+        <div class="box">
+            <div class="level is-mobile mb-3">
+                <div class="level-left">
+                    <h2 class="title is-5">
+                        My uploads{% if status %} <span class="has-text-grey">· {{ status }}</span>{% endif %}
+                    </h2>
+                </div>
+                {% if status %}
+                <div class="level-right">
+                    <a class="button is-small" href="{{ url_for('dashboard.index') }}">Show all</a>
+                </div>
+                {% endif %}
+            </div>
+            {% if page.items %}
+            <div class="table-container">
+                <table class="table is-fullwidth is-hoverable is-narrow">
+                    <thead>
+                        <tr><th></th><th>File / object</th><th>License</th><th>Status</th><th>When (UTC)</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for u in page.items %}
+                        <tr>
+                            <td class="thumb-cell">
+                                {% if u.thumbnail_url %}<img src="{{ u.thumbnail_url }}" alt="" loading="lazy">{% endif %}
+                            </td>
+                            <td>
+                                {% if u.commons_url %}
+                                <a href="{{ u.commons_url }}" target="_blank" rel="noopener">{{ u.filename }}</a>
+                                {% else %}{{ u.filename or '–' }}{% endif %}
+                                <br>
+                                <span class="is-size-7">
+                                    <a href="{{ u.object_url }}" target="_blank" rel="noopener">{{ u.object_title or u.unique_id }}</a>
+                                    · {{ u.owner }} {{ u.identifier or '' }}
+                                    · <a href="{{ url_for('main.preview', unique_id=u.unique_id, image=u.image_index) }}">open again</a>
+                                </span>
+                                {% if u.message %}<br><span class="is-size-7 has-text-grey">{{ u.message }}</span>{% endif %}
+                            </td>
+                            <td class="is-size-7">{{ u.license }}</td>
+                            <td>{{ status_tag(u.status) }}</td>
+                            <td class="is-size-7 nowrap">{{ u.created_at|dt }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ pagination(page, 'dashboard.index') }}
+            {% else %}
+            <p class="has-text-grey">
+                {% if status %}No uploads with this status.{% else %}You have not uploaded anything yet.
+                <a href="{{ url_for('main.index') }}">Upload your first image</a>.{% endif %}
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="column is-4">
+        <div class="box">
+            <h2 class="title is-5">At a glance</h2>
+            <table class="table is-fullwidth is-narrow">
+                <tbody>
+                    <tr><th>Last upload</th>
+                        <td>{% if last %}<a href="{{ last.commons_url }}" target="_blank" rel="noopener">{{ last.created_at|dt('%Y-%m-%d') }}</a>{% else %}–{% endif %}</td></tr>
+                    <tr><th>Logins</th><td>{{ user.login_count }}</td></tr>
+                    <tr><th>Commons</th>
+                        <td><a href="https://commons.wikimedia.org/wiki/Special:ListFiles/{{ user.username|replace(' ', '_') }}" target="_blank" rel="noopener">All my files</a></td></tr>
+                </tbody>
+            </table>
+            {% if institutions %}
+            <p class="heading">Museums I uploaded from</p>
+            <ul class="is-size-7">
+                {% for owner, count in institutions %}<li>{{ owner }} <span class="has-text-grey">({{ count }})</span></li>{% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+
+        <div class="box">
+            <div class="level is-mobile mb-2">
+                <div class="level-left"><h2 class="title is-5">Recent activity</h2></div>
+                <div class="level-right"><a class="is-size-7" href="{{ url_for('dashboard.activity') }}">All</a></div>
+            </div>
+            {% if activity %}
+            <ul class="activity-list">
+                {% for a in activity %}
+                <li>
+                    {{ action_label(a.action) }}
+                    <span class="is-size-7 has-text-grey">{{ a.created_at|dt }}</span>
+                    {% if a.detail %}<br><span class="is-size-7">{{ a.detail }}</span>{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}<p class="has-text-grey">Nothing yet.</p>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
