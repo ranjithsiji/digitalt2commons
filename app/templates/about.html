@@ -59,14 +59,35 @@
 
             <h2 class="title is-4">What ends up on Commons</h2>
             <ul>
-                <li>A <code>{{ '{{Photograph}}' }}</code> description in the museum's language: photographer,
-                    title, description, date, place, institution, collection, identifier, a link to the object
-                    page and to the full-resolution image.</li>
+                <li>A <code>{{ '{{Photograph}}' }}</code> description for photographs, or an
+                    <code>{{ '{{Artwork}}' }}</code> description for museum objects: maker, title, description,
+                    date, place, material, dimensions, inscriptions, institution, collection, identifier, a link
+                    to the object page and to the full-resolution image. When the object has a Wikidata item,
+                    <code>{{ '|wikidata=' }}</code> links it.</li>
+                <li>The museum's text in its own language and, if you want, in English: the tool suggests a
+                    translation from <a href="https://translate.wmcloud.org/" target="_blank" rel="noopener">MinT</a>,
+                    Wikimedia's machine translation, for you to check and correct.</li>
+                <li>For objects with several images, one file per image, linked to each other under
+                    <em>Other versions</em>.</li>
                 <li>The <code>{{ '{{DigitaltMuseum}}' }}</code> or <code>{{ '{{DigitaltMuseum Sweden}}' }}</code>
                     source template for museums those templates support, with the museum's category.</li>
                 <li>The license template, and a caption plus structured data: source (the object page),
                     copyright status, license, file type, creator and, for photographs, the year.</li>
             </ul>
+
+            <h2 class="title is-4">Your responsibility</h2>
+            <p>
+                Everything this tool uploads is uploaded with <strong>your own Wikimedia account</strong>, as if you
+                had uploaded it yourself, and <strong>you are responsible for every file uploaded from your
+                account</strong>. The tool prepares the file name, description, license and structured data from
+                the museum's record, but it cannot judge them for you. Before uploading, check that the license is
+                free and matches DigitaltMuseum, that the photographed object itself is free (recent works of art
+                and design may still be under copyright), and that the description, the English translation and
+                the categories are correct. Files that break
+                <a href="https://commons.wikimedia.org/wiki/Commons:Licensing" target="_blank" rel="noopener">Commons' rules</a>
+                may be deleted, and repeated problems can get an account blocked on Commons. The tool's makers
+                and admins are not responsible for files users upload with it.
+            </p>
 
             <h2 class="title is-4">Your data</h2>
             <p>When you log in, the tool keeps in its database:</p>

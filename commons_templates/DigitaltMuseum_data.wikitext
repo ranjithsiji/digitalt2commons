@@ -1,0 +1,20 @@
+<includeonly><!--
+  Template:DigitaltMuseum data: source line for a file from DigitaltMuseum
+  (Norway and Sweden, any museum). A NEW template: it does not change
+  {{DigitaltMuseum}} or {{DigitaltMuseum Sweden}}.
+-->{{#if:{{{id|}}}||{{Error|DigitaltMuseum data: the id parameter is missing}}}}<!--
+-->{{#if:{{{institution|}}}|{{#if:{{{institution_qid|}}}|{{Label|{{{institution_qid}}}}}|{{{institution}}}}}{{#if:{{{collection|}}}|&#32;({{{collection}}})}}:&#32;}}<!--
+-->{{Label|Q11125708|link=-}} <!--
+-->[https://digitaltmuseum.{{#switch:{{lc:{{{country|no}}}}}|se|sweden=se|#default=no}}/{{urlencode:{{{id|}}}|PATH}} {{#if:{{{identifier|}}}|{{{identifier}}}|{{{id|}}}}}]<!--
+-->{{#if:{{{title|}}}|&#32;– ''{{{title}}}''}}<!--
+-->{{#if:{{{license|}}}|&#32;– {{{license}}}}}<!--
+-->{{#if:{{{media|}}}|&#32;([https://mm.dimu.org/image/{{urlencode:{{{media}}}|PATH}}?dimension=max&mediaType=image/jpeg full resolution])}}<!--
+-->{{Iffile|<!--
+  -->{{#switch:{{lc:{{{country|no}}}}}
+     |se|sweden = [[Category:Images from Digitalt Museum, Sweden|{{PAGENAME}}]]
+     |#default  = [[Category:Images from Digitalt Museum, Norway|{{PAGENAME}}]]
+   }}<!--
+  -->{{#if:{{{category|}}}|[[Category:{{{category}}}|{{PAGENAME}}]]}}<!--
+-->}}</includeonly><noinclude>
+{{Documentation}}
+</noinclude>

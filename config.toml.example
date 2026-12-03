@@ -17,6 +17,12 @@ DM_API_KEY = "your-dimu-api-key"
 # CC version for licenses the API gives without one (object pages show 4.0).
 DM_CC_VERSION = "4.0"
 
+# ── English translation (MinT, https://translate.wmcloud.org/docs) ───────────
+# Suggest English titles and descriptions for the user to check. Admins can
+# also switch this in the admin settings.
+TRANSLATE_TO_ENGLISH = "true"
+# MINT_URL = "https://translate.wmcloud.org/api/translate"
+
 # ── Wikimedia OAuth 2.0 ──────────────────────────────────────────────────────
 # Register at https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose/oauth2
 #   OAuth 2.0, confidential client, applicable project: commons.wikimedia.org
@@ -42,6 +48,7 @@ SOURCE_URL = "https://github.com/Ranjithsiji/digitalt2commons"
 # Contact for the User-Agent Wikimedia and DigitaltMuseum see.
 USER_AGENT = "Digitalt2Commons/1.0 (https://digitalt2commons.toolforge.org)"
 
-# Use {{DigitaltMuseum}} / {{DigitaltMuseum Sweden}} for every owner, once the
-# extended templates in commons_templates/ are live on Commons.
+# Use the new {{DigitaltMuseum data}} source template for every museum, once
+# Template:DigitaltMuseum data exists on Commons (see commons_templates/README.md).
+# {{DigitaltMuseum}} and {{DigitaltMuseum Sweden}} are never changed by this tool.
 COMMONS_TEMPLATES_EXTENDED = false

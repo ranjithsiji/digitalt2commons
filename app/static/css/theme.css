@@ -61,7 +61,7 @@ strong, .title, .label, .table th, .menu-label, .heading { color: var(--text-str
 }
 .input::placeholder, .textarea::placeholder { color: var(--muted); }
 .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--link); }
-.button:not(.is-primary):not(.is-danger):not(.is-warning):not(.is-success):not(.is-info):not(.is-text):not(.is-light) {
+.button:not(.is-primary):not(.is-upload):not(.is-danger):not(.is-warning):not(.is-success):not(.is-info):not(.is-text):not(.is-light) {
     background-color: var(--surface);
     border-color: var(--border);
     color: var(--text);
@@ -140,7 +140,7 @@ hr { background-color: var(--border); }
     gap: 0.2rem; font-size: 0.8rem; min-width: 4.2rem; padding: 0.4rem 0.6rem;
 }
 .header-action i { font-size: 1.15rem; }
-.header-action .commons-logo { height: 1.3rem; width: auto; filter: drop-shadow(0 0 1px rgba(0,0,0,.35)); }
+.header-action .commons-logo { height: 1.3rem; width: auto; filter: brightness(0) invert(1); }  /* monochrome white, like the other header icons */
 button.header-action { background: none; border: 0; cursor: pointer; font: inherit; font-size: 0.8rem; }
 button.header-action:hover { background-color: var(--header-bg-2); }
 @media screen and (max-width: 1023px) {
@@ -218,3 +218,51 @@ button.header-action:hover { background-color: var(--header-bg-2); }
 .facet-list li a { display: flex; justify-content: space-between; padding: 0.15rem 0; color: var(--text); }
 .facet-list li a.is-active { color: var(--accent); font-weight: 600; }
 .facet-list .count { color: var(--muted); font-size: 0.8rem; }
+
+/* Preview: English translation next to the museum's text */
+.translation-box .original-text {
+    white-space: pre-line;
+    max-height: 12rem;
+    overflow-y: auto;
+    padding: .5rem .75rem;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+}
+
+/* Preview: upload several images of an object */
+.upload-all-list { list-style: none; margin: 0; }
+.upload-all-list li {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem;
+    padding: .4rem .5rem; border-radius: 4px; border: 1px solid var(--border);
+    margin-bottom: .4rem; font-size: .875rem;
+}
+.upload-all-list li.is-current { border-color: var(--accent); }
+.upload-pick-label { display: flex; align-items: center; gap: .5rem; flex: 1 1 16rem; min-width: 0; }
+.upload-pick-label img { width: 48px; height: 48px; object-fit: cover; border-radius: 3px; flex: none; }
+.upload-name { word-break: break-word; }
+.upload-message { flex-basis: 100%; color: var(--muted); }
+
+/* "You are responsible for what you upload": red */
+.upload-notice {
+    background: #fee7e6;
+    border: 2px solid #d73333;
+    color: #3a1414;
+}
+.upload-notice a { color: #b32424; text-decoration: underline; }
+[data-theme="dark"] .upload-notice { background: #3d1a1d; border-color: #e2564f; color: #f6d6d8; }
+[data-theme="dark"] .upload-notice a { color: #ff9a94; }
+.upload-notice ul { list-style: disc; margin-left: 1.25rem; }
+
+/* Upload buttons: Wikimedia blue */
+:root { --upload: #3366cc; --upload-hover: #2a4b8d; }
+[data-theme="dark"] { --upload: #4b7fe0; --upload-hover: #6a96ea; }
+.button.is-upload { background-color: var(--upload); border-color: transparent; color: #fff; }
+.button.is-upload:hover, .button.is-upload:focus { background-color: var(--upload-hover); color: #fff; }
+.button.is-upload[disabled] { background-color: var(--upload); opacity: .5; }
+
+/* English parts switched off */
+.is-disabled-block { opacity: .45; }
+
+/* Preview: links under the image as big buttons */
+.image-links .button { flex: 1 1 14rem; }

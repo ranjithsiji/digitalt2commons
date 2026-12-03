@@ -247,6 +247,7 @@ def test_about_and_errors(client):
     page = client.get("/about").data.decode()
     assert "About Digitalt2Commons" in page and "{{Photograph}}" in page
     assert "Your data" in page
+    assert "you are responsible for every file uploaded from your" in page
     r = client.get("/no-such-page")
     assert r.status_code == 404 and b"This page does not exist" in r.data
 

@@ -204,8 +204,9 @@ class DigitaltMuseumClient:
         return docs[0].get("artifact.uuid") if docs else None
 
     def get_details(self, unique_id):
-        """The full record of an artifact (measures, materials, techniques,
-        inscriptions, which ``simple_json`` leaves out), or ``{}`` when it
+        """The parts of the full record that ``simple_json`` leaves out
+        (measures, materials, techniques, inscriptions, titles, license notes,
+        events with dates and life years), or ``{}`` when it
         cannot be fetched: the upload works without it."""
         key = ("details", unique_id)
         cached = self._cache.get(key)
@@ -217,7 +218,8 @@ class DigitaltMuseumClient:
         except DigitaltMuseumError as exc:
             logger.warning("No full record for %s: %s", unique_id, exc)
             return {}
-        fields = ("measures", "material", "technique", "inscriptions")
+        fields = ("measures", "material", "technique", "inscriptions", "titles",
+                  "licenses", "eventWrap", "uuid")
         details = {k: full.get(k) for k in fields if full.get(k)}
         self._cache.set(key, details)
         return details

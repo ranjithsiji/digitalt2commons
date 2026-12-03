@@ -1,0 +1,22 @@
+{# Shown wherever files can be uploaded. #}
+<div class="notification is-light upload-notice" role="note">
+    <p class="has-text-weight-semibold mb-1">
+        <span class="icon"><i class="fas fa-user-shield"></i></span>
+        You are responsible for what you upload
+    </p>
+    <p>
+        Files are uploaded to Wikimedia Commons with <strong>your Wikimedia account</strong>{% if current_user %}
+        (<a href="{{ current_user.commons_url }}" target="_blank" rel="noopener">{{ current_user.username }}</a>){% endif %},
+        and you are responsible for every file uploaded from it. Before uploading, check that:
+    </p>
+    <ul class="mt-1 mb-1">
+        <li>the license is free and is the one the museum gives on DigitaltMuseum;</li>
+        <li>the object shown is free too (for example, not a recent work of art or design still under copyright);</li>
+        <li>the file name, description, translation and categories are correct.</li>
+    </ul>
+    <p class="is-size-7">
+        This tool only prepares the upload and does not check it for you. Files that break
+        <a href="https://commons.wikimedia.org/wiki/Commons:Licensing" target="_blank" rel="noopener">Commons' rules</a>
+        may be deleted, and repeated problems can get an account blocked on Commons.
+    </p>
+</div>

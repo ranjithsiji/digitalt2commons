@@ -3,10 +3,10 @@ import os
 import re
 from datetime import timedelta
 
-from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
-                   request, session, url_for)
+from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
+                   render_template, request, session, url_for)
 
-from app import auth, metadata, settings
+from app import auth, metadata, settings, wikidata
 from app.auth import current_user
 from app.dm_api import DigitaltMuseumClient, DigitaltMuseumError, parse_artifact_reference
 from app.drafts import DraftStore
@@ -55,6 +55,8 @@ def _load_artifact(unique_id):
         flash(str(exc), "error")
         return None
     artifact["details"] = client.get_details(unique_id)
+    artifact["wikidata"] = wikidata.item_for_dimu_id(
+        unique_id, current_app.config["USER_AGENT"])
     return artifact
 
 
@@ -99,6 +101,19 @@ def _record_upload(user, artifact, image, image_index, license_info, status, *,
              metadata.object_url(artifact), user=user)
 
 
+def _translations(artifact):
+    """English machine translations of the title and the museum's text
+    ({"title", "description"}, each possibly None), or {} when switched off,
+    already English or the service is unavailable."""
+    lang = metadata.language_of(artifact)
+    if lang == "en" or not settings.get("translate_to_english"):
+        return {}
+    translator = dimu.translator
+    found = {"title": translator.translate_title(artifact.get("title"), lang),
+             "description": translator.translate(metadata.museum_text(artifact), lang)}
+    return found if any(found.values()) else {}
+
+
 def _build_preview(artifact, image_index, draft=None, warnings=None):
     images = metadata.get_images(artifact)
     image = images[image_index] if images else None
@@ -106,16 +121,30 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
     filename = metadata.make_filename(artifact, image_index)
     caption = metadata.default_caption(artifact)
     caption_lang = metadata.language_of(artifact)
+    has_draft = bool(draft and draft.get("unique_id") == artifact["unique_id"]
+                     and draft.get("image_index") == image_index)
+    # A saved draft already holds the (possibly corrected) translation.
+    translations = {} if has_draft else _translations(artifact)
+    english = translations.get("description")
+    # The textarea shows plain lines; the wikitext has them joined with <br />.
+    english = metadata.clean_translation(english).replace("<br />\n", "\n") if english else ""
+    caption_en = metadata.default_caption(artifact, translations["title"]) \
+        if translations.get("title") else ""
     wikitext = metadata.build_wikitext(
         artifact, image, license_info, categories=_categories(artifact),
-        extended_templates=settings.get("commons_templates_extended"))
+        extended_templates=settings.get("commons_templates_extended"),
+        translations=translations, image_index=image_index,
+        wikidata=artifact.get("wikidata"))
     add_sdc = settings.get("add_sdc_default")
-    if draft and draft.get("unique_id") == artifact["unique_id"] \
-            and draft.get("image_index") == image_index:
+    add_english = True
+    if has_draft:
         filename, wikitext = draft["filename"], draft["wikitext"]
         add_sdc = draft.get("add_sdc", add_sdc)
         caption = draft.get("caption", caption)
         caption_lang = draft.get("caption_lang", caption_lang)
+        caption_en = draft.get("caption_en", "")
+        english = draft.get("english", "")
+        add_english = draft.get("add_english", True)
 
     notes = []
     if not settings.get("uploads_enabled"):
@@ -132,6 +161,14 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
     return dict(artifact=artifact, images=images, image=image, image_index=image_index,
                 license_info=license_info, filename=filename, wikitext=wikitext,
                 add_sdc=add_sdc, notes=notes, caption=caption, caption_lang=caption_lang,
+                caption_en=caption_en, english=english, add_english=add_english,
+                original_text=metadata.museum_text(artifact),
+                machine_translated=bool(translations),
+                wikidata_item=artifact.get("wikidata"),
+                copyright_warning=metadata.copyright_warning(artifact),
+                all_filenames=metadata.object_filenames(artifact, filename, image_index),
+                batch=[i for i, img in enumerate(images)
+                       if _license(artifact, img)["free"]],
                 caption_max=metadata.MAX_CAPTION_LENGTH,
                 details=metadata.get_details(artifact), upload_warnings=warnings or {},
                 object_url=metadata.object_url(artifact),
@@ -248,6 +285,113 @@ def _log_view(artifact):
              target=metadata.object_url(artifact))
 
 
+def _form_options(artifact):
+    """Caption and structured data choices from the preview form."""
+    # The tick box is only on the page when English applies; no box = on.
+    add_english = bool(request.form.get("add_english")) \
+        or not request.form.get("english_choice")
+    return {"add_sdc": bool(request.form.get("add_sdc")),
+            "add_english": add_english,
+            "caption": " ".join(request.form.get("caption", "").split())[
+                :metadata.MAX_CAPTION_LENGTH],
+            "caption_lang": _lang_code(request.form.get("caption_lang"))
+            or metadata.language_of(artifact),
+            "caption_en": " ".join(request.form.get("caption_en", "").split())[
+                :metadata.MAX_CAPTION_LENGTH] if add_english else "",
+            "english": request.form.get("english", "").strip()}
+
+
+def _form_wikitext(opts):
+    """The description from the form, without English when it was unticked
+    (the page's script already takes it out; this covers pages without it)."""
+    wikitext = request.form.get("wikitext", "").strip()
+    return wikitext if opts["add_english"] else metadata.strip_english(wikitext)
+
+
+def _with_gallery(wikitext, artifact, from_index, to_index, filename):
+    """The description for image ``to_index``, with |other versions= listing
+    the object's other images under the names the user chose."""
+    return metadata.adapt_wikitext(
+        wikitext, artifact, from_index, to_index,
+        metadata.object_filenames(artifact, filename, from_index),
+        old_filenames=metadata.object_filenames(artifact))
+
+
+def _upload_refusal(user):
+    """Why ``user`` cannot upload now, or None."""
+    if not settings.get("uploads_enabled") and not user.is_admin:
+        return "Uploads are switched off at the moment. Please try again later."
+    limit = settings.get("daily_upload_limit")
+    if limit and not user.is_admin and _uploads_today(user) >= limit:
+        auth.log("upload_limit", f"Daily limit of {limit} reached", user=user)
+        return f"You have reached the limit of {limit} uploads in 24 hours."
+    return None
+
+
+def _upload_one(user, artifact, image_index, filename, wikitext, opts, ignore=False):
+    """Download one image, upload it with ``wikitext`` and add its caption and
+    structured data. Returns {"status": success | duplicate | warning |
+    failed, ...}. Raises AuthExpired when the Commons login has expired."""
+    image = metadata.get_images(artifact)[image_index]
+    license_info = _license(artifact, image)
+    record = dict(user=user, artifact=artifact, image=image, image_index=image_index,
+                  license_info=license_info, filename=filename, caption=opts["caption"])
+    try:
+        file_bytes, content_type = dm_client().download_image(image["mediaId"])
+    except DigitaltMuseumError as exc:
+        _record_upload(status="failed", message=f"Download: {exc}", **record)
+        return {"status": "failed", "stage": "download", "message": str(exc)}
+    record["file_bytes"] = file_bytes
+
+    if not ignore:
+        dupes = WikimediaUploader.find_duplicates(
+            hashlib.sha1(file_bytes).hexdigest(), current_app.config["USER_AGENT"])
+        if dupes:
+            _record_upload(status="duplicate",
+                           message="Already on Commons: " + ", ".join(dupes), **record)
+            return {"status": "duplicate", "duplicates": dupes,
+                    "message": "Already on Commons: " + ", ".join(dupes)}
+
+    up = uploader()
+    try:
+        result = up.upload(filename, file_bytes, wikitext,
+                           comment=f"Uploaded from DigitaltMuseum: "
+                                   f"{metadata.object_url(artifact)}",
+                           ignore_warnings=ignore, content_type=content_type)
+    except CommonsError as exc:
+        current_app.logger.error("Upload failed: %s", exc)
+        _record_upload(status="failed", message=str(exc), **record)
+        _save_token(up)
+        return {"status": "failed", "stage": "upload", "message": str(exc)}
+    finally:
+        _save_token(up)
+
+    if result.get("result") == "Warning":
+        warnings = result.get("warnings") or {}
+        _record_upload(status="warning", message=", ".join(sorted(warnings)), **record)
+        return {"status": "warning", "warnings": warnings,
+                "message": "Commons warnings: " + ", ".join(sorted(warnings))}
+
+    final_name = result.get("filename") or filename
+    sdc_warning = None
+    if opts["add_sdc"] or opts["caption"] or opts["caption_en"]:
+        sd = metadata.build_structured_data(artifact, license_info, image, opts["caption"],
+                                            opts["caption_lang"], opts["caption_en"],
+                                            wikidata=artifact.get("wikidata"))
+        if not opts["add_sdc"]:
+            sd.pop("claims", None)
+        sdc_warning = up.add_structured_data(final_name, sd)
+        _save_token(up)
+    commons_url = result.get("imageinfo", {}).get("descriptionurl") or \
+        f"https://commons.wikimedia.org/wiki/File:{final_name.replace(' ', '_')}"
+    record["filename"] = final_name
+    _record_upload(status="success", message=sdc_warning, commons_url=commons_url,
+                   sdc_added=bool(opts["add_sdc"] or opts["caption"]) and not sdc_warning,
+                   **record)
+    return {"status": "success", "filename": final_name, "commons_url": commons_url,
+            "sdc_warning": sdc_warning}
+
+
 @bp.route("/upload/<unique_id>", methods=["POST"])
 def upload(unique_id):
     if not unique_id.isdigit():
@@ -259,18 +403,14 @@ def upload(unique_id):
     image_index = request.form.get("image_index", 0, type=int)
     if not 0 <= image_index < len(images):
         abort(400)
-    image = images[image_index]
-    license_info = _license(artifact, image)
+    license_info = _license(artifact, images[image_index])
 
     filename = metadata.sanitize_filename(
         os.path.splitext(request.form.get("filename", ""))[0]) + ".jpg"
-    wikitext = request.form.get("wikitext", "").strip()
+    opts = _form_options(artifact)
+    wikitext = _form_wikitext(opts)
     draft = {"unique_id": unique_id, "image_index": image_index, "filename": filename,
-             "wikitext": wikitext, "add_sdc": bool(request.form.get("add_sdc")),
-             "caption": " ".join(request.form.get("caption", "").split())[
-                 :metadata.MAX_CAPTION_LENGTH],
-             "caption_lang": _lang_code(request.form.get("caption_lang"))
-             or metadata.language_of(artifact)}
+             "wikitext": wikitext, **opts}
     store = drafts()
     session["draft_id"] = store.save(draft, session.get("draft_id"))
 
@@ -287,85 +427,96 @@ def upload(unique_id):
         session["after_login"] = url_for("main.preview", unique_id=unique_id)
         flash("Log in to Wikimedia Commons, then press Upload again.", "info")
         return redirect(url_for("main.login"))
-    if not settings.get("uploads_enabled") and not user.is_admin:
-        flash("Uploads are switched off at the moment. Please try again later.", "error")
+    refusal = _upload_refusal(user)
+    if refusal:
+        flash(refusal, "error")
         return back
-    limit = settings.get("daily_upload_limit")
-    if limit and not user.is_admin and _uploads_today(user) >= limit:
-        auth.log("upload_limit", f"Daily limit of {limit} reached", user=user)
-        flash(f"You have reached the limit of {limit} uploads in 24 hours.", "error")
-        return back
-    record = dict(user=user, artifact=artifact, image=image, image_index=image_index,
-                  license_info=license_info, filename=filename, caption=draft["caption"])
 
+    wikitext = _with_gallery(wikitext, artifact, image_index, image_index, filename)
     try:
-        file_bytes, content_type = dm_client().download_image(image["mediaId"])
-    except DigitaltMuseumError as exc:
-        _record_upload(status="failed", message=f"Download: {exc}", **record)
-        flash(str(exc), "error")
-        return back
-    record["file_bytes"] = file_bytes
+        result = _upload_one(user, artifact, image_index, filename, wikitext, opts,
+                             ignore=bool(request.form.get("ignore_warnings")))
+    except AuthExpired as exc:
+        return _auth_expired(exc, user, unique_id)
 
-    ignore = bool(request.form.get("ignore_warnings"))
-    if not ignore:
-        dupes = WikimediaUploader.find_duplicates(
-            hashlib.sha1(file_bytes).hexdigest(), current_app.config["USER_AGENT"])
-        if dupes:
-            _record_upload(status="duplicate", message="Already on Commons: " + ", ".join(dupes),
-                           **record)
-            draft["warnings"] = {"duplicate": dupes}
-            store.save(draft, session["draft_id"])
-            flash("This image is already on Commons.", "error")
+    if result["status"] == "failed":
+        if result["stage"] == "download":
+            flash(result["message"], "error")
             return back
+        return render_template("result.html", success=False, error=result["message"],
+                               unique_id=unique_id)
+    if result["status"] in ("duplicate", "warning"):
+        draft["warnings"] = result.get("warnings") or {"duplicate": result["duplicates"]}
+        store.save(draft, session["draft_id"])
+        flash("This image is already on Commons." if result["status"] == "duplicate"
+              else "Commons returned warnings; the file was not uploaded.", "error")
+        return back
+    store.delete(session.pop("draft_id", None))
+    return render_template("result.html", success=True, commons_url=result["commons_url"],
+                           filename=result["filename"],
+                           object_url=metadata.object_url(artifact),
+                           sdc_warning=result["sdc_warning"])
 
-    up = uploader()
+
+def _auth_expired(exc, user, unique_id):
+    current_app.logger.warning("Commons auth expired: %s", exc)
+    auth.log("login_expired", str(exc), user=user)
+    auth.end_session()
+    session["after_login"] = url_for("main.preview", unique_id=unique_id)
+    flash("Your Commons login has expired. Log in again, then press Upload.", "error")
+    return redirect(url_for("main.login"))
+
+
+@bp.route("/upload/<unique_id>/image/<int:target>", methods=["POST"])
+def upload_image(unique_id, target):
+    """One image of "Upload all images": the preview's description, made to
+    fit image ``target``. Answers JSON for the page's progress list."""
+    def answer(status, message="", code=200, **extra):
+        return jsonify(status=status, message=message, image=target, **extra), code
+
+    if not unique_id.isdigit():
+        abort(404)
+    user = current_user()
+    if user is None:
+        return answer("login", "Log in to Wikimedia Commons first.", 401,
+                      login_url=url_for("main.login"))
+    artifact = _load_artifact(unique_id)
+    if artifact is None:
+        return answer("failed", "Could not load the object from DigitaltMuseum.", 502)
+    images = metadata.get_images(artifact)
+    source = request.form.get("image_index", 0, type=int)
+    if not (0 <= source < len(images) and 0 <= target < len(images)):
+        return answer("failed", "No such image.", 400)
+    opts = _form_options(artifact)
+    wikitext = _form_wikitext(opts)
+    if not wikitext:
+        return answer("failed", "The file description cannot be empty.", 400)
+    refusal = _upload_refusal(user)
+    if refusal:
+        return answer("refused", refusal, 403)
+
+    source_license = _license(artifact, images[source])
+    license_info = _license(artifact, images[target])
+    if not license_info["free"]:
+        return answer("skipped", f"Not uploaded: its license ({license_info['label']}) "
+                                 "is not allowed on Commons.")
+    if license_info.get("template") != source_license.get("template"):
+        return answer("skipped", f"Not uploaded: it has a different license "
+                                 f"({license_info['label']}). Open it on its own to upload it.")
+
+    filename = metadata.sanitize_filename(
+        os.path.splitext(request.form.get("filename", ""))[0]) + ".jpg"
+    target_name = metadata.numbered_filename(filename, artifact, target)
+    wikitext = _with_gallery(wikitext, artifact, source, target, filename)
     try:
-        result = up.upload(filename, file_bytes, wikitext,
-                           comment=f"Uploaded from DigitaltMuseum: "
-                                   f"{metadata.object_url(artifact)}",
-                           ignore_warnings=ignore, content_type=content_type)
+        result = _upload_one(user, artifact, target, target_name, wikitext, opts)
     except AuthExpired as exc:
         current_app.logger.warning("Commons auth expired: %s", exc)
         auth.log("login_expired", str(exc), user=user)
-        auth.end_session()
-        session["after_login"] = url_for("main.preview", unique_id=unique_id)
-        flash("Your Commons login has expired. Log in again, then press Upload.", "error")
-        return redirect(url_for("main.login"))
-    except CommonsError as exc:
-        current_app.logger.error("Upload failed: %s", exc)
-        _record_upload(status="failed", message=str(exc), **record)
-        _save_token(up)
-        return render_template("result.html", success=False, error=str(exc),
-                               unique_id=unique_id)
-
-    _save_token(up)
-    if result.get("result") == "Warning":
-        warnings = result.get("warnings") or {}
-        _record_upload(status="warning", message=", ".join(sorted(warnings)), **record)
-        draft["warnings"] = warnings
-        store.save(draft, session["draft_id"])
-        flash("Commons returned warnings; the file was not uploaded.", "error")
-        return back
-
-    final_name = result.get("filename") or filename
-    sdc_warning = None
-    if draft["add_sdc"] or draft["caption"]:
-        sd = metadata.build_structured_data(artifact, license_info, image,
-                                            draft["caption"], draft["caption_lang"])
-        if not draft["add_sdc"]:
-            sd.pop("claims", None)
-        sdc_warning = up.add_structured_data(final_name, sd)
-        _save_token(up)
-    store.delete(session.pop("draft_id", None))
-    commons_url = result.get("imageinfo", {}).get("descriptionurl") or \
-        f"https://commons.wikimedia.org/wiki/File:{final_name.replace(' ', '_')}"
-    record["filename"] = final_name
-    _record_upload(status="success", message=sdc_warning, commons_url=commons_url,
-                   sdc_added=bool(draft["add_sdc"] or draft["caption"]) and not sdc_warning,
-                   **record)
-    return render_template("result.html", success=True, commons_url=commons_url,
-                           filename=final_name, object_url=metadata.object_url(artifact),
-                           sdc_warning=sdc_warning)
+        return answer("login", "Your Commons login has expired. Log in again.", 401,
+                      login_url=url_for("main.login"))
+    result.setdefault("filename", target_name)
+    return answer(**result)
 
 
 @bp.route("/login")

@@ -73,10 +73,16 @@ FIELDS = [
     Field("cc_version", "choice", "Default CC license version",
           "Used when DigitaltMuseum gives CC BY / BY-SA without a version.",
           config_key="DM_CC_VERSION", default="4.0", choices=["4.0", "3.0", "2.5", "2.0"]),
-    Field("commons_templates_extended", "bool", "Extended DigitaltMuseum templates",
-          "Use {{DigitaltMuseum}} / {{DigitaltMuseum Sweden}} for every owner. "
-          "Only turn on once the extended templates are live on Commons.",
+    Field("commons_templates_extended", "bool", "Use {{DigitaltMuseum data}}",
+          "Use the new {{DigitaltMuseum data}} source template for every museum instead "
+          "of {{DigitaltMuseum}} / {{DigitaltMuseum Sweden}} (which this tool never "
+          "changes). Only turn on once Template:DigitaltMuseum data exists on Commons "
+          "(see commons_templates/README.md).",
           config_key="COMMONS_TEMPLATES_EXTENDED", default=False),
+    Field("translate_to_english", "bool", "English translation",
+          "Suggest an English translation of the museum's title and text (MinT machine "
+          "translation), for the user to check and correct in the preview.",
+          config_key="TRANSLATE_TO_ENGLISH", default=True),
     Field("extra_categories", "lines", "Extra categories",
           "Added to the description of every new upload, one per line "
           "(e.g. Uploaded with Digitalt2Commons).", default=[]),

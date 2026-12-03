@@ -5,6 +5,8 @@ from app import create_app
 
 @pytest.fixture
 def app(tmp_path):
+    from app import wikidata
+    wikidata._cache._data.clear()  # module-wide cache: start each test empty
     app = create_app("testing", instance_path=str(tmp_path))
     app.config["WIKIMEDIA_OAUTH"] = {**app.config["WIKIMEDIA_OAUTH"],
                                      "client_id": "cid", "client_secret": "csecret",

@@ -1,5 +1,0 @@
-{{#switch:{{lc:{{{1}}}}}
-|järnvägsmuseet|sveriges järnvägsmuseum|swedish railway museum|s-jvm = JÄM
-|skansen|skn|s-skn|s-ska = SKA
-|UNKNOWN
-}}

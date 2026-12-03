@@ -2,6 +2,7 @@
 license, file name, wikitext description, categories and structured data.
 """
 import datetime
+import os
 import re
 import unicodedata
 
@@ -28,6 +29,7 @@ Q_DEDICATED_TO_PD = "Q88088423"
 Q_FILE_ON_INTERNET = "Q74228490"
 Q_PHOTOGRAPH = "Q125191"
 Q_PHOTOGRAPHER = "Q33231"
+Q_DIGITALTMUSEUM = "Q11125708"  # operator of the source (P137)
 
 # DigitaltMuseum shows CC licenses as version 4.0 on its object pages; the API
 # gives only the code ("by-sa"). The old ESE mapping says 3.0, which is legacy.
@@ -258,31 +260,37 @@ def suggest_pd_reason(artifact):
     return ""
 
 
-def source_template(artifact, extended=False, license_info=None):
-    """A call to the Commons DigitaltMuseum templates.
+def source_template(artifact, extended=False, license_info=None, image=None):
+    """The source template call and whether it adds categories.
 
-    Uses the template only for owners its ``/normalize`` subpage knows, unless
-    ``extended`` is set (the extended templates in ``commons_templates/`` accept
-    any owner). Returns (wikitext, adds_categories).
+    By default the existing {{DigitaltMuseum}} / {{DigitaltMuseum Sweden}}
+    templates (used on thousands of files, never changed by this tool), and
+    only for owners their ``/normalize`` subpages know, with only the two
+    parameters they read. With ``extended`` the new {{DigitaltMuseum data}}
+    template (commons_templates/) for every owner.
+    Returns (wikitext, adds_categories).
     """
     owner = _clean(artifact.get("owner")).upper()
     se = country_of(artifact) == "se"
+    if extended:
+        params = [f"id={artifact['unique_id']}", f"country={'se' if se else 'no'}"]
+        for key, value in (
+                ("identifier", artifact.get("identifier")),
+                ("institution", owner_name(artifact)),
+                ("collection", (artifact.get("partOfCollection") or {}).get("name")),
+                ("title", artifact.get("title")),
+                ("license", (license_info or {}).get("raw")),
+                ("media", (image or {}).get("mediaId"))):
+            value = _wiki_escape(value)
+            if value and not (key == "collection" and value.upper() in (
+                    owner, _wiki_escape(owner_name(artifact)).upper())):
+                params.append(f"{key}={value}")
+        return "{{DigitaltMuseum data|" + "|".join(params) + "}}", True
     known = SE_TEMPLATE_OWNERS if se else NO_TEMPLATE_OWNERS
-    if owner not in known and not extended:
-        return "", False
-    params = [known.get(owner, owner), _wiki_escape(artifact.get("identifier"))]
-    collection = _wiki_escape((artifact.get("partOfCollection") or {}).get("name"))
-    if collection and collection.upper() != owner:
-        params.append(f"collection={collection}")
-    params.append(f"id={artifact['unique_id']}")
     if owner not in known:
-        params.append(f"institution={_wiki_escape(owner_name(artifact))}")
-    if _clean(artifact.get("title")):
-        params.append(f"title={_wiki_escape(artifact.get('title'))}")
-    if license_info and license_info.get("raw"):
-        params.append(f"license={_wiki_escape(license_info['raw'])}")
+        return "", False
     name = "DigitaltMuseum Sweden" if se else "DigitaltMuseum"
-    return "{{" + name + "|" + "|".join(params) + "}}", True
+    return f"{{{{{name}|{known[owner]}|{_wiki_escape(artifact.get('identifier'))}}}}}", True
 
 
 def owner_name(artifact):
@@ -290,14 +298,53 @@ def owner_name(artifact):
     return _clean((coll.get("owner") or {}).get("name")) or _clean(artifact.get("owner"))
 
 
+IMAGE_WORDS = {"sv": "bild", "nb": "bilde", "nn": "bilete", "da": "billede"}
+NUMBER_SUFFIX = re.compile(r",\s*(bild|bilde|bilete|billede|image)\s+\d+$", re.I)
+
+
 def make_filename(artifact, image_index=0, ext="jpg"):
-    """A Commons-safe, descriptive and unique file name."""
-    title = _clean(artifact.get("title")) or _clean(artifact.get("type")) or "Object"
+    """A Commons file name in the style of earlier DigitaltMuseum uploads:
+    "Døpefat fra 1643, Norsk Folkemuseum NF.1915-1118, bilde 1.jpg".
+    Objects with one image get no number."""
+    title = display_title(artifact).rstrip(" .,;:")
     ident = _clean(artifact.get("identifier")) or artifact.get("unique_id", "")
-    owner = _clean(artifact.get("owner"))
-    suffix = f" ({image_index + 1})" if image_index else ""
-    name = f"{title} - {owner} {ident}{suffix}"
-    return sanitize_filename(name) + "." + ext
+    owner = owner_name(artifact) or _clean(artifact.get("owner"))
+    name = f"{title}, {owner} {ident}".strip()
+    name = sanitize_filename(name, max_bytes=215)
+    if len(get_images(artifact)) > 1:
+        word = IMAGE_WORDS.get(language_of(artifact), "image")
+        name += f", {word} {image_index + 1}"
+    return name + "." + ext
+
+
+def numbered_filename(filename, artifact, index):
+    """The name of image ``index`` of the object, following the user's
+    (possibly edited) name of another image of it."""
+    stem, ext = os.path.splitext(filename)
+    if len(get_images(artifact)) <= 1:
+        return filename
+    word = IMAGE_WORDS.get(language_of(artifact), "image")
+    match = NUMBER_SUFFIX.search(stem)
+    if match:
+        stem, word = stem[:match.start()], match.group(1)
+    return f"{stem}, {word} {index + 1}{ext or '.jpg'}"
+
+
+def object_filenames(artifact, filename=None, index=0):
+    """File names of all images of the object; ``filename`` (of image
+    ``index``) sets the pattern, else the suggested names are used."""
+    count = len(get_images(artifact))
+    if filename is None:
+        return [make_filename(artifact, k) for k in range(count)]
+    return [numbered_filename(filename, artifact, k) for k in range(count)]
+
+
+def other_versions(filenames, index):
+    """A <gallery> of the object's other images, for |other versions=."""
+    others = [f"File:{name}" for k, name in enumerate(filenames) if k != index]
+    if not others:
+        return ""
+    return "\n<gallery>\n" + "\n".join(others) + "\n</gallery>"
 
 
 def sanitize_filename(name, max_bytes=230):
@@ -328,7 +375,14 @@ def get_details(artifact):
         value = full.get(key) or {}
         items = value.get(inner) if isinstance(value, dict) else value
         items = sorted(items or [], key=lambda i: i.get("sort") or 0)
-        return [_wiki_escape(i.get(field)) for i in items if _clean(i.get(field))]
+        out = []
+        for item in items:
+            text = _clean(item.get(field))
+            if not text:
+                continue
+            note = _clean(item.get("description"))  # e.g. Friblåst (fastblåst)
+            out.append(_wiki_escape(f"{text} ({note})" if note else text))
+        return out
 
     measures = []
     for m in sorted(full.get("measures") or [], key=lambda i: i.get("sort") or 0):
@@ -343,18 +397,185 @@ def get_details(artifact):
         text = _clean(i.get("text"))
         if text:
             label = _clean(i.get("type"))
+            qualifier = _clean(i.get("code"))  # e.g. Signatur (Sekundär)
+            if label and qualifier:
+                label = f"{label} ({qualifier})"
+            elif qualifier:
+                label = qualifier
             inscriptions.append(_wiki_escape(f"{label}: {text}" if label else text))
+    license_notes = [_clean(lic.get("comment")) for lic in full.get("licenses") or []
+                     if _clean(lic.get("comment"))]
     return {
         "materials": listed("material", "materials", "material"),
         "techniques": listed("technique", "techniques", "technique"),
         "measures": measures,
         "inscriptions": inscriptions,
+        "titles": [_clean(t.get("title")) for t in full.get("titles") or []
+                   if isinstance(t, dict) and _clean(t.get("title"))],
+        "license_note": license_notes[0] if license_notes else "",
+        "acquisition": get_acquisition(artifact),
     }
 
 
-def build_description(artifact, image=None):
-    """The museum's own text in its language, then labelled facts."""
-    lang = language_of(artifact)
+ACQUISITION_EVENTS = {"accession", "förvärv", "ervervelse", "erverving", "aksesjon",
+                      "innsamling", "insamling", "gave", "gåva", "kjøp", "köp"}
+
+
+def _full_events(artifact):
+    return ((artifact.get("details") or {}).get("eventWrap") or {}).get("events") or []
+
+
+def _life_years(artifact):
+    """uuid (lower case) -> "1943" or "1908–1999", from the full record."""
+    years = {}
+    for event in _full_events(artifact):
+        for person in event.get("relatedPersons") or []:
+            span = (person.get("info") or {}).get("timespan") or {}
+            born, died = span.get("fromYear"), span.get("toYear")
+            if person.get("uuid") and (born or died):
+                years[person["uuid"].lower()] = f"{born or ''}–{died}" if died else str(born)
+    return years
+
+
+def _date_text(span):
+    """"2024-02-16" from a DiMu timespan, else the year."""
+    m = re.match(r"^(\d{4})(\d{2})(\d{2})", _clean(span.get("fromDate")))
+    if m and (m.group(2), m.group(3)) != ("01", "01"):
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    return str(span.get("fromYear") or "")
+
+
+def get_acquisition(artifact):
+    """How the museum got the object, e.g. "Gåva av konstnären, 2024-02-16
+    (Givare till museet: Susanne Jöker Johnsen)"."""
+    events = _full_events(artifact) or (artifact.get("history") or {}).get("events") or []
+    out = []
+    for event in events:
+        if _clean(event.get("eventType")).lower() not in ACQUISITION_EVENTS:
+            continue
+        parts = [_clean(event.get("description"))] if _clean(event.get("description")) else []
+        when = _date_text(event.get("timespan") or {})
+        if when:
+            parts.append(when)
+        people = []
+        for person in event.get("relatedPersons") or []:
+            role = person.get("role")
+            role = _clean(role.get("name") if isinstance(role, dict) else role)
+            name = _plain_name(person.get("name")) or ""
+            if name:
+                people.append(f"{role}: {name}" if role else name)
+        text = ", ".join(parts)
+        if people:
+            text = f"{text} ({'; '.join(people)})" if text else "; ".join(people)
+        if text:
+            out.append(_wiki_escape(text))
+    return out
+
+
+def object_title(artifact):
+    """The object's own title ("Ripples"); the record's ``title`` is often only
+    the designation ("Vas")."""
+    if not artifact.get("details"):
+        return ""
+    designation = _clean(artifact.get("title"))
+    for title in get_details(artifact)["titles"]:
+        if title.lower() != designation.lower():
+            return title
+    return ""
+
+
+def display_title(artifact):
+    """'Ripples (Vas)' when the object has its own title, else 'Vas'."""
+    designation = _clean(artifact.get("title")) or _clean(artifact.get("type")) or "Object"
+    title = object_title(artifact)
+    return f"{title} ({designation})" if title else designation
+
+
+def makers(artifact):
+    """[(name, role, life years, type)] of the people and firms that made the object."""
+    years = _life_years(artifact)
+    out = []
+    for event in (artifact.get("history") or {}).get("events") or []:
+        if _clean(event.get("eventType")).lower() in NON_PRODUCTION_EVENTS:
+            continue
+        for person in event.get("relatedPersons") or []:
+            name = _clean(person.get("name"))
+            role = _clean(person.get("role"))
+            if not name or role.lower() in PHOTOGRAPHER_ROLES or "avbild" in role.lower():
+                continue  # photographers and depicted people are not makers
+            out.append((name, role, years.get(_clean(person.get("uuid")).lower(), ""),
+                        person.get("type")))
+    if not out and _clean(artifact.get("producer")):
+        out.append((_clean(artifact.get("producer")), "", "", None))
+    seen, unique = set(), []
+    for item in out:
+        if (item[0], item[1]) not in seen:
+            seen.add((item[0], item[1]))
+            unique.append(item)
+    return unique
+
+
+def depicted_people(artifact):
+    people = []
+    for event in (artifact.get("history") or {}).get("events") or []:
+        for person in event.get("relatedPersons") or []:
+            role = _clean(person.get("role")).lower()
+            if "avbild" in role or "depicted" in role:
+                people.append(_person(person.get("name")))
+    return ", ".join(dict.fromkeys(p for p in people if p))
+
+
+def production_places(artifact):
+    found = []
+    for event in (artifact.get("history") or {}).get("events") or []:
+        if _clean(event.get("eventType")).lower() in NON_PRODUCTION_EVENTS:
+            continue
+        for place in event.get("relatedPlaces") or []:
+            if isinstance(place, dict) and _clean(place.get("name")):
+                found.append(_wiki_escape(place["name"]))
+    if _clean(artifact.get("placeOfProduction")):
+        found.append(_wiki_escape(artifact["placeOfProduction"]))
+    found = list(dict.fromkeys(found))
+    # "Sverige, Småland" says less than "Sverige, Småland, Transjö": keep the longer.
+    return "; ".join(p for p in found
+                     if not any(o != p and o.startswith(p + ",") for o in found))
+
+
+# Object types whose photographs show someone else's work.
+OBJECT_TYPES = {"Thing", "Artdesign", "Fineart", "Architecture", "Building", "Design"}
+
+
+def copyright_warning(artifact):
+    """A warning when the photographed object itself may still be protected by
+    copyright (Commons:Derivative works), else ''."""
+    if artifact.get("type") not in OBJECT_TYPES:
+        return ""
+    start, end = get_years(artifact)
+    year = end or start
+    this_year = datetime.date.today().year
+    people = [m for m in makers(artifact)
+              if m[3] == "Person" or "," in m[0] or "design" in m[1].lower()
+              or "konstnär" in m[1].lower() or "kunstner" in m[1].lower()]
+    note = get_details(artifact)["license_note"] if artifact.get("details") else ""
+    image_only = bool(re.search(r"endast bild|bare bilde|kun bilde|only (the )?image|"
+                                r"gäller endast|egen upphovsrätt|egen opphavsrett", note, re.I))
+    recent = bool(year) and year > this_year - 140
+    if not ((people and (recent or not year)) or (image_only and recent)):
+        return ""
+    names = ", ".join(_plain_name(m[0]) or m[0] for m in people) or "its maker"
+    made = f"made in {year}" if year else "of unknown date"
+    text = (f"The license on DigitaltMuseum covers the photograph. The object itself "
+            f"({made}, by {names}) may still be protected by copyright as a work of art "
+            f"or applied art. Commons keeps photos of copyrighted objects only with the "
+            f"artist's permission (see Commons:Derivative works). Upload only if the object "
+            f"is in the public domain, too simple to be protected, or the artist agreed.")
+    if note:
+        text += f' DigitaltMuseum notes: "{note}".'
+    return text
+
+
+def museum_text(artifact):
+    """The museum's own description texts as wikitext lines, or ''."""
     texts = []
     title = _wiki_escape(artifact.get("title"))
     for text in (artifact.get("description"),
@@ -364,6 +585,22 @@ def build_description(artifact, image=None):
         text = _wiki_lines(text)
         if text and text not in texts and text != title:
             texts.append(text)
+    return "<br />\n".join(texts)
+
+
+def clean_translation(text):
+    """Machine translated wikitext lines, made safe for a template parameter."""
+    lines = re.split(r"\s*<br\s*/?>\s*", text or "", flags=re.I)
+    return "<br />\n".join(_wiki_escape(line) for line in lines if _clean(line))
+
+
+def build_description(artifact, image=None, english=None, object_fields=False):
+    """The museum's own text in its language (and in English when a
+    translation is given), then labelled facts. With ``object_fields`` the
+    makers and object details are left out: {{Artwork}} has fields for them."""
+    lang = language_of(artifact)
+    title = _wiki_escape(artifact.get("title"))
+    body = museum_text(artifact)
 
     facts = []
     alt_names = [n for n in _names(n for n in artifact.get("names") or []
@@ -371,10 +608,10 @@ def build_description(artifact, image=None):
                  if n != title]
     if alt_names:
         facts.append("Also known as: " + ", ".join(alt_names))
-    object_creator = get_object_creator(artifact)
+    object_creator = "" if object_fields else get_object_creator(artifact)
     if object_creator:
         facts.append(f"Made by: {object_creator}")
-    if artifact.get("type") != "Photograph":
+    if artifact.get("type") != "Photograph" and not object_fields:
         # For a photographed object these describe the object, not the photo,
         # so they go in the description rather than {{Photograph}}'s fields.
         details = get_details(artifact)
@@ -390,9 +627,11 @@ def build_description(artifact, image=None):
         facts.append("Classification: " + ", ".join(classes))
 
     parts = []
-    if texts:
-        body = "<br />\n".join(texts)
+    if body:
         parts.append(f"{{{{{lang}|1={body}}}}}")
+        english = clean_translation(english)
+        if english and lang != "en":
+            parts.append(f"{{{{en|1={english}}}}}")
     parts += facts
     return "<br />\n".join(parts)
 
@@ -422,16 +661,32 @@ def build_categories(artifact, extended=False):
 
 
 def build_wikitext(artifact, image=None, license_info=None, categories=None,
-                   extended_templates=False):
-    image = image or (get_images(artifact) or [None])[0]
+                   extended_templates=False, translations=None, image_index=None,
+                   filenames=None, wikidata=None):
+    """The file page: {{Photograph}} for photographs, {{Artwork}} for
+    photographed objects (with only what Wikidata lacks when the object has
+    a Wikidata item). ``translations`` may hold English "title" and
+    "description"; ``filenames`` are the names of all the object's images,
+    linked to each other with |other versions=."""
+    translations = translations or {}
+    images = get_images(artifact)
+    if image_index is None:
+        image_index = images.index(image) if image in images else 0
+    image = image or (images[image_index] if images else None)
     license_info = license_info or get_license(artifact, image)
-    details = get_details(artifact) if artifact.get("type") == "Photograph" else {}
+    is_photo = artifact.get("type") == "Photograph"
+    details = get_details(artifact)
     lang = language_of(artifact)
     title = _wiki_escape(artifact.get("title"))
-    template, _ = source_template(artifact, extended_templates, license_info)
+    template, _ = source_template(artifact, extended_templates, license_info, image)
     url = object_url(artifact)
     owner = _wiki_escape(owner_name(artifact))
     collection = _wiki_escape((artifact.get("partOfCollection") or {}).get("name"))
+    department = collection if collection.upper() not in (
+        _clean(artifact.get("owner")).upper(), owner.upper()) else ""
+    if filenames is None:
+        filenames = object_filenames(artifact)
+    versions = other_versions(filenames, image_index)
 
     source_lines = [f"[{url} DigitaltMuseum – {owner}]"]
     if template:
@@ -439,27 +694,67 @@ def build_wikitext(artifact, image=None, license_info=None, categories=None,
     if image and image.get("mediaId"):
         source_lines.append(f"Image: [https://mm.dimu.org/image/{image['mediaId']}"
                             f"?dimension=max&mediaType=image/jpeg {image['mediaId']}]")
+    permission = f"License on DigitaltMuseum: {_wiki_escape(license_info['raw'])}"
+    if details.get("license_note"):
+        permission += f"<br />\n{_wiki_escape(details['license_note'])}"
+    description = build_description(artifact, image, translations.get("description"),
+                                    object_fields=not is_photo)
+    history = "<br />\n".join(get_acquisition(artifact)) if artifact.get("details") else ""
+    medium = ", ".join(details.get("materials", []) + details.get("techniques", []))
 
-    fields = [
-        ("photographer", get_creator(artifact, image)),
-        ("title", f"{{{{{lang}|1={title}}}}}" if title else ""),
-        ("description", build_description(artifact, image)),
-        ("depicted place", places(artifact)),
-        ("date", format_date(artifact)),
-        ("medium", ", ".join(details.get("materials", []) + details.get("techniques", []))),
-        ("dimensions", "; ".join(details.get("measures", []))),
-        ("inscriptions", "<br />\n".join(details.get("inscriptions", []))),
-        ("institution", owner),
-        ("department", collection if collection.upper() not in (
-            _clean(artifact.get("owner")).upper(), owner.upper()) else ""),
-        ("accession number", _wiki_escape(artifact.get("identifier"))),
-        ("source", "<br />\n".join(source_lines)),
-        ("permission", f"License on DigitaltMuseum: {_wiki_escape(license_info['raw'])}"),
-    ]
-    keep = {"photographer", "title", "description", "date", "source", "permission"}
+    if is_photo:
+        name = "Photograph"
+        fields = [
+            ("photographer", get_creator(artifact, image)),
+            ("title", _title_field(lang, title, translations.get("title"))),
+            ("description", description),
+            ("depicted people", depicted_people(artifact)),
+            ("depicted place", places(artifact)),
+            ("date", format_date(artifact)),
+            ("medium", medium),
+            ("dimensions", "; ".join(details.get("measures", []))),
+            ("inscriptions", "<br />\n".join(details.get("inscriptions", []))),
+            ("institution", owner),
+            ("department", department),
+            ("accession number", _wiki_escape(artifact.get("identifier"))),
+            ("object history", history),
+            ("source", "<br />\n".join(source_lines)),
+            ("permission", permission),
+            ("other versions", versions),
+            ("wikidata", wikidata or ""),
+        ]
+        keep = {"photographer", "title", "description", "date", "source", "permission"}
+    else:
+        name = "Artwork"
+        photographer = get_creator(artifact, image)
+        author = owner if "{{unknown" in photographer else f"{photographer} / {owner}"
+        own_title = _wiki_escape(object_title(artifact))
+        fields = [
+            ("artist", "" if wikidata else _artists(artifact)),
+            ("author", author),
+            ("title", "" if wikidata else (
+                own_title or _title_field(lang, title, translations.get("title")))),
+            ("object type", "" if wikidata or not own_title else
+                _title_field(lang, title, translations.get("title"))),
+            ("description", description),
+            ("date", "" if wikidata else format_date(artifact)),
+            ("medium", "" if wikidata else medium),
+            ("dimensions", "; ".join(details.get("measures", []))),
+            ("inscriptions", "<br />\n".join(details.get("inscriptions", []))),
+            ("institution", "" if wikidata else owner),
+            ("department", "" if wikidata else department),
+            ("accession number", "" if wikidata else _wiki_escape(artifact.get("identifier"))),
+            ("place of creation", "" if wikidata else production_places(artifact)),
+            ("object history", history),
+            ("source", "<br />\n".join(source_lines)),
+            ("permission", permission),
+            ("other versions", versions),
+            ("wikidata", wikidata or ""),
+        ]
+        keep = {"author", "description", "source", "permission"}
     fields = [(k, v) for k, v in fields if v or k in keep]
     width = max(len(k) for k, _ in fields)
-    lines = ["== {{int:filedesc}} ==", "{{Photograph"]
+    lines = ["== {{int:filedesc}} ==", "{{" + name]
     lines += [f" |{k.ljust(width)} = {v}" for k, v in fields]
     lines.append("}}")
     lines += ["", "== {{int:license-header}} =="]
@@ -469,12 +764,65 @@ def build_wikitext(artifact, image=None, license_info=None, categories=None,
         reason = suggest_pd_reason(artifact)
         lines.append(reason or "<!-- {{PDMark-owner}} is not a license: "
                                "add a public domain template, e.g. {{PD-old-70-expired}} -->")
+    # Asks a license reviewer to confirm the license on DigitaltMuseum.
+    lines.append("{{LicenseReview}}")
     lines.append("")
     if categories is None:
         categories = build_categories(artifact, extended_templates)
     for cat in categories:
         lines.append(f"[[Category:{cat}]]")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _artists(artifact):
+    """Makers for {{Artwork}}'s |artist=, one per line:
+    "Susanne Jöker Johnsen (Formgivare, born 1966)"."""
+    out = []
+    for name, role, years, _ in makers(artifact):
+        extra = [_wiki_escape(role)] if role else []
+        if years:
+            extra.append(years if "–" in years else f"born {years}")
+        person = _person(name)
+        out.append(f"{person} ({', '.join(extra)})" if extra else person)
+    return "<br />\n".join(out)
+
+
+def adapt_wikitext(wikitext, artifact, from_index, to_index, filenames, old_filenames=None):
+    """The user's description of image ``from_index``, made to fit image
+    ``to_index`` of the same object: its image link, photographer and
+    other versions gallery. Parts the user rewrote are left alone."""
+    images = get_images(artifact)
+    src, dst = images[from_index], images[to_index]
+    text = wikitext
+    if src.get("mediaId") and dst.get("mediaId"):
+        text = text.replace(src["mediaId"], dst["mediaId"])
+    if artifact.get("type") != "Photograph":
+        old, new = get_creator(artifact, src), get_creator(artifact, dst)
+        if old != new and "{{unknown" not in old:
+            text = text.replace(old, new if "{{unknown" not in new else "", 1)
+    old_gallery = other_versions(old_filenames or filenames, from_index)
+    new_gallery = other_versions(filenames, to_index)
+    if old_gallery and old_gallery in text:
+        text = text.replace(old_gallery, new_gallery, 1)
+    return text
+
+
+ENGLISH_BLOCK = re.compile(r"(?:<br\s*/?>\s*\n?|[ \t]+)?\{\{en\|1=[^{}]*\}\}")
+
+
+def strip_english(wikitext):
+    """The description without its {{en|1=...}} parts."""
+    return ENGLISH_BLOCK.sub("", wikitext)
+
+
+def _title_field(lang, title, english=None):
+    if not title:
+        return ""
+    field = f"{{{{{lang}|1={title}}}}}"
+    english = _wiki_escape(english)
+    if english and lang != "en" and english.lower() != title.lower():
+        field += f" {{{{en|1={english}}}}}"
+    return field
 
 
 MAX_CAPTION_LENGTH = 250  # Commons refuses longer captions
@@ -501,9 +849,11 @@ def creator_names(artifact, image=None):
     return list(dict.fromkeys(n for n in map(_plain_name, names) if n))
 
 
-def default_caption(artifact):
-    """Caption (file label) suggestion: the title plus where it comes from."""
-    title = _clean(artifact.get("title")) or _clean(artifact.get("type")) or "Object"
+def default_caption(artifact, title=None):
+    """Caption (file label) suggestion: the title plus where it comes from.
+    ``title`` replaces the museum's title, e.g. with an English translation."""
+    title = _clean(title) or _clean(artifact.get("title")) or _clean(artifact.get("type")) \
+        or "Object"
     owner = owner_name(artifact)
     ident = _clean(artifact.get("identifier"))
     caption = f"{title} ({owner}, {ident})" if owner and ident else title
@@ -511,7 +861,7 @@ def default_caption(artifact):
 
 
 def build_structured_data(artifact, license_info, image=None, caption=None,
-                          caption_lang=None):
+                          caption_lang=None, caption_en=None, wikidata=None):
     """Caption and statements for Structured Data on Commons
     (the ``data`` of one wbeditentity edit)."""
     def snak(prop, value, kind="wikibase-item"):
@@ -540,7 +890,16 @@ def build_structured_data(artifact, license_info, image=None, caption=None,
     is_photo = artifact.get("type") == "Photograph"
     claims = [claim(snak("P7482", Q_FILE_ON_INTERNET), [
         snak("P973", object_url(artifact), "url"),
+        snak("P137", Q_DIGITALTMUSEUM),
     ])]
+    if wikidata:
+        if is_photo:
+            # A scan of a photograph is a faithful copy of it.
+            claims.append(claim(snak("P6243", wikidata)))
+        else:
+            # A photo of an object: what it shows and what it is about.
+            claims.append(claim(snak("P180", wikidata)))
+            claims.append(claim(snak("P921", wikidata)))
     if license_info.get("status_qid"):
         claims.append(claim(snak("P6216", license_info["status_qid"])))
     if license_info.get("license_qid"):
@@ -562,4 +921,7 @@ def build_structured_data(artifact, license_info, image=None, caption=None,
     if caption:
         lang = _clean(caption_lang) or language_of(artifact)
         data["labels"] = {lang: {"language": lang, "value": caption}}
+    caption_en = _clean(caption_en)[:MAX_CAPTION_LENGTH]
+    if caption_en and "en" not in data.get("labels", {}):
+        data.setdefault("labels", {})["en"] = {"language": "en", "value": caption_en}
     return data

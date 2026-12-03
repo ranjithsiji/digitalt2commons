@@ -26,8 +26,8 @@ def test_nonfree_license():
 
 def test_swedish_pd_photo_wikitext():
     text = metadata.build_wikitext(PD_PHOTO)
-    assert "{{DigitaltMuseum Sweden|JÄM|JvmKDAM00787|collection=Järnvägsmuseets foton|" \
-           "id=021018179726|" in text
+    # The existing template, with only the parameters it reads.
+    assert "{{DigitaltMuseum Sweden|JÄM|JvmKDAM00787}}" in text
     assert "{{PDMark-owner}}\n{{PD-Sweden-photo}}" in text
     assert "{{sv|1=Bogserbåten" in text
     assert "|date             = 1966" in text
@@ -39,19 +39,32 @@ def test_unknown_owner_falls_back_to_plain_link():
     assert "{{DigitaltMuseum" not in text
     assert "[https://digitaltmuseum.no/011023290718 DigitaltMuseum – Some Museum]" in text
     assert "[[Category:Images from Digitalt Museum, Norway]]" in text
-    assert "Haakon Michael Harriss" in text  # photographer of the object photo
-    assert "Made by: Ola Hansen" in text
+    assert "{{Artwork\n" in text
+    assert " |author           = Haakon Michael Harriss / Some Museum" in text
+    assert " |artist           = Ola Hansen" in text
     assert "Limklemme &#124; test" in text  # pipes escaped
 
 
 def test_extended_templates_cover_unknown_owner():
     text = metadata.build_wikitext(NC_THING, extended_templates=True)
-    assert "{{DigitaltMuseum|XYZ|NFL.25695|id=011023290718|institution=Some Museum|" in text
+    assert "{{DigitaltMuseum data|id=011023290718|country=no|identifier=NFL.25695|" \
+           "institution=Some Museum|title=Limklemme &#124; test|license=CC by-nc|" \
+           "media=03VUqymD2h}}" in text
+    assert "{{DigitaltMuseum|" not in text and "[[Category:Images from" not in text
+    text = metadata.build_wikitext(PD_PHOTO, extended_templates=True)
+    assert "{{DigitaltMuseum data|id=021018179726|country=se|" in text
+    assert "collection=Järnvägsmuseets foton" in text
 
 
 def test_filename():
-    assert metadata.make_filename(NC_THING) == "Limklemme - test - XYZ NFL.25695.jpg"
-    assert metadata.make_filename(NC_THING, 1).endswith("(2).jpg")
+    assert metadata.make_filename(NC_THING) == "Limklemme - test, Some Museum NFL.25695, bilde 1.jpg"
+    assert metadata.make_filename(NC_THING, 1).endswith(", bilde 2.jpg")
+    assert metadata.make_filename(PD_PHOTO) == 'Bogserbåten "Simson", Järnvägsmuseet JvmKDAM00787.jpg'
+    # Names of the other images follow the user's edited name.
+    assert metadata.object_filenames(NC_THING, "My clamp, bilde 2.jpg", 1) == \
+        ["My clamp, bilde 1.jpg", "My clamp, bilde 2.jpg"]
+    assert metadata.object_filenames(NC_THING, "My clamp.jpg", 0) == \
+        ["My clamp, bilde 1.jpg", "My clamp, bilde 2.jpg"]
     assert metadata.sanitize_filename("a/b:c#d[e]") == "a-b-c-d-e"
     assert len(metadata.sanitize_filename("ø" * 300).encode()) <= 230
 
@@ -90,11 +103,42 @@ def test_object_details_go_in_description():
     art = {**NC_THING, "licenses": [{"code": "by", "system": "CC"}],
            "details": GLASS_DETAILS}
     text = metadata.build_wikitext(art)
-    assert "Material: Glas; Halvkristall" in text
-    assert "Technique: Friblåst" in text
-    assert "Dimensions: Diameter: 155 mm; Höjd: 300 mm" in text
-    assert 'Inscription: Signering: Kosta Boda "Boogie"' in text
-    assert " |medium" not in text and "{{Cc-by-4.0}}" in text
+    assert " |medium           = Glas, Halvkristall, Friblåst" in text
+    assert " |dimensions       = Diameter: 155 mm; Höjd: 300 mm" in text
+    assert ' |inscriptions     = Signering: Kosta Boda "Boogie"' in text
+    assert "Material:" not in text and "{{Cc-by-4.0}}\n{{LicenseReview}}" in text
+
+
+def test_multiple_images_link_each_other():
+    art = {**NC_THING, "licenses": [{"code": "by", "system": "CC"}]}
+    names = metadata.object_filenames(art)
+    first = metadata.build_wikitext(art, image_index=0)
+    second = metadata.build_wikitext(art, image_index=1)
+    assert f"<gallery>\nFile:{names[1]}\n</gallery>" in first
+    assert f"<gallery>\nFile:{names[0]}\n</gallery>" in second
+    assert "03VUqymD2i" in second and "Haakon Michael Harriss" not in second
+    # The user's text for image 1, made to fit image 2.
+    edited = first.replace("|description      = ", "|description      = Checked by me")
+    adapted = metadata.adapt_wikitext(edited, art, 0, 1, names)
+    assert "Checked by me" in adapted
+    assert f"File:{names[0]}" in adapted and f"File:{names[1]}" not in adapted
+    assert "03VUqymD2i" in adapted and "03VUqymD2h" not in adapted
+    assert "Haakon Michael Harriss" not in adapted
+
+
+def test_wikidata_item_leaves_object_facts_to_wikidata():
+    art = {**NC_THING, "licenses": [{"code": "by", "system": "CC"}], "details": GLASS_DETAILS}
+    text = metadata.build_wikitext(art, wikidata="Q63753224")
+    assert " |wikidata       = Q63753224" in text
+    assert "|artist" not in text and "|institution" not in text
+    assert "|dimensions" in text  # rarely on Wikidata
+    lic = metadata.get_license(art)
+    props = [c["mainsnak"]["property"] for c in
+             metadata.build_structured_data(art, lic, wikidata="Q63753224")["claims"]]
+    assert "P180" in props and "P921" in props and "P6243" not in props
+    props = [c["mainsnak"]["property"] for c in
+             metadata.build_structured_data(PD_PHOTO, lic, wikidata="Q1")["claims"]]
+    assert "P6243" in props and "P180" not in props
 
 
 def test_photo_details_use_photograph_fields():
@@ -139,3 +183,11 @@ def test_glass_object_description():
     assert "Made by: Kosta Boda AB (Tillverkare), Gunnel Sahlin (Designer/Formgivare)" in desc
     assert "Förvärvat" not in desc
     assert "Subjects: Skulpturer, Konst" in desc and "{'name'" not in desc
+
+
+def test_production_places_keep_most_specific():
+    art = {"history": {"events": [{"eventType": "Produktion", "relatedPlaces": [
+        {"name": "Sverige, Småland, Transjö, Transjö glasbruk"},
+        {"name": "Sverige, Småland, Transjö"}, {"name": "Norge, Oslo"}]}]}}
+    assert metadata.production_places(art) == \
+        "Sverige, Småland, Transjö, Transjö glasbruk; Norge, Oslo"

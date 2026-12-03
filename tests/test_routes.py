@@ -38,7 +38,7 @@ def test_preview_free_and_nonfree(client):
     responses.replace(responses.GET, API, json=NC_THING)
     r = client.get("/preview/011023290718?image=1")
     assert b"This image cannot be uploaded" in r.data
-    assert b"(2).jpg" in r.data
+    assert b", bilde 2.jpg" in r.data
 
 
 @responses.activate

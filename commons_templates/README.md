@@ -1,30 +1,59 @@
-# Proposed Commons template changes
+# A new Commons source template: `{{DigitaltMuseum data}}`
 
-Drafts for
-[Template:DigitaltMuseum](https://commons.wikimedia.org/wiki/Template:DigitaltMuseum) (Norway) and
-[Template:DigitaltMuseum Sweden](https://commons.wikimedia.org/wiki/Template:DigitaltMuseum_Sweden).
-They have **not** been saved on Commons. Both templates are used on many
-files, so propose the change on the template talk pages (or test it in
-`Template:DigitaltMuseum/sandbox` with `Template:TemplateSandbox`) before
-editing the live templates.
+[Template:DigitaltMuseum](https://commons.wikimedia.org/wiki/Template:DigitaltMuseum)
+is used on more than 4,500 files, and
+[Template:DigitaltMuseum Sweden](https://commons.wikimedia.org/wiki/Template:DigitaltMuseum_Sweden)
+on many more. **Do not edit them for this tool.** They only know the museums
+listed in their `/normalize` subpages, and their number links to a search
+instead of the object page, but changing them risks breaking thousands of
+file pages.
 
-## What changes
+Instead, `DigitaltMuseum_data.wikitext` is a draft for a **new** template,
+`Template:DigitaltMuseum data`. It has **not** been created on Commons yet.
+Nothing uses it until an admin of this tool switches it on.
 
-Fully backward compatible: existing `{{DigitaltMuseum|NF|NFL.25695}}` calls
-render as before. New optional named parameters:
+## What the tool does today
 
-| Parameter     | Meaning | Example |
-|---------------|---------|---------|
-| `id`          | DigitaltMuseum unique id; the number becomes a working link to the object page instead of a search | `021018179726` |
-| `institution` | Owner name, shown when the owner code is not in `/normalize`; with `id` or `institution` set, an unknown owner no longer gives an error | `Järnvägsmuseet` |
-| `title`       | Object title | `Bogserbåten "Simson".` |
-| `license`     | License as given by the museum | `CC pdm` |
-| `collection`  | (already existed as 3rd parameter) | `Järnvägsmuseets foton` |
+- For museums the existing templates know, it writes the existing call
+  with only the parameters those templates read:
+  `{{DigitaltMuseum|NF|NF.1906-1573}}` and `{{DigitaltMuseum Sweden|JÄM|JvmKDAM00787}}`.
+- For other museums it writes a plain link to the object page, plus the
+  category `Images from Digitalt Museum, Norway` or `…, Sweden`.
+- Every file also links the object page and the full-resolution image in
+  `|source=`, so no information is lost either way.
 
-`DigitaltMuseum_Sweden_normalize.wikitext` adds the DigitaltMuseum owner
-codes (`S-JVM`, `S-SKN`) so the codes from the API work directly.
+## The new template
 
-The upload tool already passes `id=`, `title=` and `license=`. The current
-templates ignore unknown named parameters, so nothing breaks before these
-changes go live. Set `COMMONS_TEMPLATES_EXTENDED=1` once they are live to use
-the templates for every owner, not only the ones in `/normalize`.
+One template for Norway and Sweden and for every museum on DigitaltMuseum:
+
+```
+{{DigitaltMuseum data
+ |id          = 0210214909466                 (required: DigitaltMuseum's unique id)
+ |country     = se                            (no or se; default no)
+ |identifier  = M 68419                       (the museum's inventory number)
+ |institution = Kulturparken Småland/Smålands museum
+ |institution_qid =                           (optional: Wikidata item, shown as its label)
+ |collection  = Smålands museum
+ |title       = Vas
+ |license     = CC by
+ |media       = 069EGLhFsrk64                 (optional: links the full-resolution image)
+ |category    =                               (optional: one extra category)
+}}
+```
+
+It renders as "Kulturparken Småland/Smålands museum (Smålands museum):
+DigitaltMuseum [M 68419](https://digitaltmuseum.se/0210214909466) – *Vas* –
+CC by (full resolution)". On file pages it adds `Images from Digitalt Museum,
+Sweden` or `…, Norway`.
+
+## Steps to start using it
+
+1. Create `Template:DigitaltMuseum data` on Commons from
+   `DigitaltMuseum_data.wikitext`, and a `/doc` page with the table above.
+   Try it first in your user space, e.g. `User:<you>/DigitaltMuseum data`.
+2. Optionally mention it on
+   [Template talk:DigitaltMuseum](https://commons.wikimedia.org/wiki/Template_talk:DigitaltMuseum).
+3. In this tool's **Admin → Settings**, turn on "Use {{DigitaltMuseum data}}"
+   (or set `COMMONS_TEMPLATES_EXTENDED = "true"` in `config.toml`).
+   New uploads then use the new template for every museum. Files that are
+   already on Commons are not changed.

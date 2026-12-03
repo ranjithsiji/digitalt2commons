@@ -13,8 +13,18 @@ caption and structured data.
 3. You get a preview with:
    - the full-resolution image (`https://mm.dimu.org/image/<mediaId>?dimension=max&mediaType=image/jpeg`;
      DigitaltMuseum serves full resolution only for freely licensed images);
-   - an editable file name, caption (with language) and `{{Photograph}}` wikitext, including the
-     `{{DigitaltMuseum}}` / `{{DigitaltMuseum Sweden}}` source templates where the owner is supported;
+   - an editable file name, caption (with language) and wikitext: `{{Photograph}}` for photographs,
+     `{{Artwork}}` for museum objects (artist, title, object type, medium, dimensions, inscriptions,
+     accession number, object history), with `|wikidata=` when the object has a Wikidata item
+     (found through DigitaltMuseum ID, P7847), and the existing `{{DigitaltMuseum}}` /
+     `{{DigitaltMuseum Sweden}}` source templates where the owner is supported (this tool never
+     edits those templates);
+   - an English translation of Swedish and Norwegian titles and texts from
+     [MinT](https://translate.wmcloud.org/docs), Wikimedia's machine translation, shown next to the
+     original for you to correct; it goes into the description as `{{en|1=…}}` and an English caption;
+   - for objects with several images, every image's file name and an **Upload all images** button:
+     each image becomes its own file (`…, bilde 1.jpg`, `…, bilde 2.jpg`), and the files are linked
+     to each other with a `<gallery>` in `|other versions=`;
    - the license check: CC BY, CC BY-SA, CC0 and Public Domain Mark are accepted, NC/ND and
      "in copyright" images cannot be uploaded.
 4. Log in with your Wikimedia account (OAuth 2.0) and upload. The app checks for duplicates (SHA-1)
@@ -31,7 +41,7 @@ caption and structured data.
   activity log (filter and search), all uploads (filter, CSV export) and app settings.
 - **App settings** an admin can change without a deploy: switch uploads off, close the tool to
   new users, an announcement banner, a daily upload limit per user, the default CC version,
-  extended templates, extra categories for every upload, structured data on by default.
+  the new `{{DigitaltMuseum data}}` template (see `commons_templates/`), English translation, extra categories for every upload, structured data on by default.
 - **Dark and light mode** (follows the system, remembered per browser) and an **About** page.
 
 ## Database
@@ -98,7 +108,8 @@ environment variables, then `.env` (see `.env.example`).
 | `DATABASE_URL` | SQLAlchemy URL; default SQLite in `instance/` |
 | `ADMIN_USERS` | Comma-separated Wikimedia user names that are always admins |
 | `SOURCE_URL`, `ISSUES_URL` | Links on the About page |
-| `COMMONS_TEMPLATES_EXTENDED` | `true` to use the DigitaltMuseum templates for every owner (only after the extended templates are live) |
+| `COMMONS_TEMPLATES_EXTENDED` | `true` to use the new `{{DigitaltMuseum data}}` source template for every museum (only once it exists on Commons; see `commons_templates/README.md`) |
+| `TRANSLATE_TO_ENGLISH` | `false` to stop suggesting English translations (MinT); `MINT_URL` changes the service |
 
 ### Wikimedia OAuth 2.0 consumer
 

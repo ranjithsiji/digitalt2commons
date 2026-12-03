@@ -14,10 +14,16 @@
                 </figure>
             </div>
             <div class="card-content">
-                <p class="is-size-7">
-                    <a href="{{ full_url }}" target="_blank" rel="noopener">Open full-resolution image</a>
-                    · <a href="{{ object_url }}" target="_blank" rel="noopener">View on DigitaltMuseum</a>
-                </p>
+                <div class="buttons image-links">
+                    <a class="button is-medium is-upload" href="{{ full_url }}" target="_blank" rel="noopener">
+                        <span class="icon"><i class="fas fa-expand"></i></span>
+                        <span>Full-resolution image</span>
+                    </a>
+                    <a class="button is-medium" href="{{ object_url }}" target="_blank" rel="noopener">
+                        <span class="icon"><i class="fas fa-landmark"></i></span>
+                        <span>View on DigitaltMuseum</span>
+                    </a>
+                </div>
             </div>
         </div>
 
@@ -79,6 +85,22 @@
             <div class="notification is-warning is-light">{{ note }}</div>
             {% endfor %}
 
+            {% if copyright_warning %}
+            <div class="notification is-warning">
+                <strong>Is the object itself free?</strong> {{ copyright_warning }}
+                <a href="https://commons.wikimedia.org/wiki/Commons:Derivative_works" target="_blank" rel="noopener">Read more</a>
+            </div>
+            {% endif %}
+
+            {% if wikidata_item %}
+            <div class="notification is-info is-light">
+                This object has a Wikidata item:
+                <a href="https://www.wikidata.org/wiki/{{ wikidata_item }}" target="_blank" rel="noopener">{{ wikidata_item }}</a>.
+                The description uses <code>{{ '{{Artwork |wikidata=' ~ wikidata_item ~ '}}' }}</code>, which shows the
+                artist, title, date and collection from Wikidata, and the structured data says the file depicts it.
+            </div>
+            {% endif %}
+
             {% if upload_warnings %}
             <div class="notification is-warning">
                 <p><strong>Commons warnings:</strong></p>
@@ -96,7 +118,7 @@
             </div>
             {% endif %}
 
-            <form method="POST" action="{{ url_for('main.upload', unique_id=artifact.unique_id) }}">
+            <form method="POST" id="uploadForm" data-logged-in="{{ '1' if current_user else '0' }}" action="{{ url_for('main.upload', unique_id=artifact.unique_id) }}">
                 {{ csrf_field() }}
                 <input type="hidden" name="image_index" value="{{ image_index }}">
 
@@ -122,6 +144,59 @@
                     <p class="help">A one-line caption shown on the file page (structured data). Change the language code to write it in, for example, English (en).</p>
                 </div>
 
+                {% if caption_lang != 'en' %}
+                <div class="field english-toggle">
+                    <input type="hidden" name="english_choice" value="1">
+                    <label class="checkbox has-text-weight-semibold">
+                        <input type="checkbox" id="addEnglish" name="add_english" value="1" {% if add_english %}checked{% endif %}>
+                        Add English caption and description
+                    </label>
+                    <p class="help">
+                        {% if machine_translated %}Suggested by machine translation (MinT): check and correct it below. {% endif %}
+                        Untick to upload with the museum's language only; the English parts are then taken out
+                        of the file description.
+                    </p>
+                </div>
+                <div id="englishParts" {% if not add_english %}class="is-disabled-block"{% endif %}>
+                <div class="field">
+                    <label class="label" for="caption_en">English caption</label>
+                    <div class="control">
+                        <input class="input" type="text" id="caption_en" name="caption_en" value="{{ caption_en }}" maxlength="{{ caption_max }}">
+                    </div>
+                    <p class="help">Added as a second caption in English.{% if machine_translated and caption_en %} Machine translated: please check it.{% endif %} Leave empty for none.</p>
+                </div>
+                {% if english or machine_translated %}
+                <div class="box translation-box">
+                    <p class="has-text-weight-semibold mb-1">
+                        <span class="icon"><i class="fas fa-language"></i></span>
+                        English description
+                        {% if machine_translated %}<span class="tag is-warning is-light ml-1">machine translation</span>{% endif %}
+                    </p>
+                    <p class="help mb-3">
+                        Translated with <a href="https://translate.wmcloud.org/" target="_blank" rel="noopener">MinT</a>,
+                        Wikimedia's machine translation service. Machine translation makes mistakes:
+                        compare it with the original and correct it. Your changes are copied into
+                        the <code>{{ '{{en|1=…}}' }}</code> part of the file description below.
+                    </p>
+                    <div class="columns">
+                        {% if original_text %}
+                        <div class="column">
+                            <p class="label is-small">Original ({{ caption_lang if caption_lang != 'en' else 'museum' }})</p>
+                            <div class="content is-size-7 original-text">{{ original_text|replace('<br />\n', '\n') }}</div>
+                        </div>
+                        {% endif %}
+                        <div class="column">
+                            <label class="label is-small" for="english">English</label>
+                            <textarea class="textarea is-size-7" id="english" name="english" rows="6"
+                                      data-sync="wikitext">{{ english }}</textarea>
+                            <p class="help" id="englishSyncHelp"></p>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                </div>
+                {% endif %}
+
                 <div class="field">
                     <label class="label" for="wikitext">File description (wikitext)</label>
                     <div class="control">
@@ -146,14 +221,69 @@
                 </div>
                 {% endif %}
 
+                {% include "_upload_notice.html" %}
+
                 <div class="buttons">
-                    <button class="button is-primary is-medium" {% if not license_info.free %}disabled{% endif %}>
+                    <button class="button is-upload is-medium" {% if not license_info.free %}disabled{% endif %}>
                         <span class="icon"><i class="fas fa-upload"></i></span>
-                        <span>{{ 'Upload to Commons' if current_user else 'Log in and upload' }}</span>
+                        <span>{{ ('Upload this image' if images|length > 1 else 'Upload to Commons') if current_user else 'Log in and upload' }}</span>
                     </button>
                     <a href="{{ url_for('main.index') }}" class="button is-light is-medium">Start over</a>
                 </div>
             </form>
+
+            {% if images|length > 1 %}
+            <div class="box mt-4 upload-all-box" id="uploadMany"
+                 data-url="{{ url_for('main.upload_image', unique_id=artifact.unique_id, target=0)[:-1] }}"
+                 data-current="{{ image_index }}">
+                <p class="has-text-weight-semibold mb-1">
+                    <span class="icon"><i class="fas fa-images"></i></span>
+                    Upload several images of this object
+                </p>
+                <p class="help mb-3">
+                    Tick the images to upload. Each becomes its own file on Commons with the description
+                    above, and the files are linked to each other under <em>Other versions</em>. The image
+                    link, photographer and gallery are adjusted for each file.
+                </p>
+                <p class="is-size-7 mb-2 upload-pick-links">
+                    Select:
+                    <a href="#" data-pick="all">all</a> ·
+                    <a href="#" data-pick="none">none</a> ·
+                    <a href="#" data-pick="current">only this image</a>
+                </p>
+                <ul class="upload-all-list">
+                    {% for name in all_filenames %}
+                    {% set free = loop.index0 in batch %}
+                    <li data-image="{{ loop.index0 }}" class="{{ 'is-current' if loop.index0 == image_index }}">
+                        <label class="checkbox upload-pick-label">
+                            <input type="checkbox" class="upload-pick" value="{{ loop.index0 }}"
+                                   {% if free %}checked{% else %}disabled{% endif %}>
+                            <img src="{{ thumb(images[loop.index0].mediaId) }}" alt="Image {{ loop.index }}" loading="lazy">
+                            <span class="upload-name">{{ name }}</span>
+                        </label>
+                        {% if loop.index0 == image_index %}<span class="tag is-light">shown above</span>{% else %}
+                        <a class="is-size-7" href="{{ url_for('main.preview', unique_id=artifact.unique_id, image=loop.index0) }}">show</a>{% endif %}
+                        {% if not free %}<span class="tag is-danger is-light">license not free</span>{% endif %}
+                        <span class="upload-state"></span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                <div class="buttons mt-3">
+                    {% if current_user %}
+                    <button type="button" class="button is-upload" id="uploadSelected"
+                            {% if not license_info.free %}disabled title="The image shown above cannot be uploaded"{% endif %}>
+                        <span class="icon"><i class="fas fa-upload"></i></span>
+                        <span class="upload-selected-label">Upload {{ batch|length }} selected images</span>
+                    </button>
+                    {% else %}
+                    <a class="button is-link" href="{{ url_for('main.login') }}">
+                        <span class="icon"><i class="fas fa-sign-in-alt"></i></span>
+                        <span>Log in to upload several images</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>

@@ -46,6 +46,13 @@ class Config:
     DM_API_KEY = os.environ.get("DM_API_KEY", "3KkwDEfsRC64jx3Ir4XtTw").strip()
     DM_API_TIMEOUT = _int("DM_API_TIMEOUT", 15)
 
+    # English machine translation of the museum's text (MinT, Wikimedia):
+    # https://translate.wmcloud.org/docs
+    TRANSLATE_TO_ENGLISH = os.environ.get("TRANSLATE_TO_ENGLISH", "true").strip().lower() \
+        in ("1", "true", "yes", "on")
+    MINT_URL = os.environ.get("MINT_URL", "https://translate.wmcloud.org/api/translate").strip()
+    MINT_TIMEOUT = _int("MINT_TIMEOUT", 15)
+
     # Wikimedia asks every client to send a descriptive User-Agent.
     USER_AGENT = os.environ.get(
         "USER_AGENT",
@@ -94,7 +101,7 @@ class Config:
     # Shown on the about page.
     SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/Ranjithsiji/digitalt2commons")
     ISSUES_URL = os.environ.get("ISSUES_URL", SOURCE_URL + "/issues")
-    VERSION = "1.0.0"
+    VERSION = "2.0.1"
     # Wikimedia Commons logo (served by Wikimedia) for the login buttons.
     COMMONS_LOGO_URL = os.environ.get(
         "COMMONS_LOGO_URL",
@@ -127,6 +134,7 @@ class TestingConfig(Config):
     SQLALCHEMY_ENGINE_OPTIONS = {}
     ADMIN_USERS = []
     CSRF_ENABLED = False  # tests/test_admin.py turns it on to test it
+    TRANSLATE_TO_ENGLISH = False  # tests/test_translate.py turns it on
 
 
 config = {
