@@ -136,7 +136,7 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
         translations=translations, image_index=image_index,
         wikidata=artifact.get("wikidata"))
     add_sdc = settings.get("add_sdc_default")
-    add_english = True
+    add_english_caption = add_english_description = True
     if has_draft:
         filename, wikitext = draft["filename"], draft["wikitext"]
         add_sdc = draft.get("add_sdc", add_sdc)
@@ -144,7 +144,8 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
         caption_lang = draft.get("caption_lang", caption_lang)
         caption_en = draft.get("caption_en", "")
         english = draft.get("english", "")
-        add_english = draft.get("add_english", True)
+        add_english_caption = draft.get("add_english_caption", True)
+        add_english_description = draft.get("add_english_description", True)
 
     notes = []
     if not settings.get("uploads_enabled"):
@@ -161,7 +162,8 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
     return dict(artifact=artifact, images=images, image=image, image_index=image_index,
                 license_info=license_info, filename=filename, wikitext=wikitext,
                 add_sdc=add_sdc, notes=notes, caption=caption, caption_lang=caption_lang,
-                caption_en=caption_en, english=english, add_english=add_english,
+                caption_en=caption_en, english=english, add_english_caption=add_english_caption,
+                add_english_description=add_english_description,
                 original_text=metadata.museum_text(artifact),
                 machine_translated=bool(translations),
                 wikidata_item=artifact.get("wikidata"),
@@ -287,25 +289,27 @@ def _log_view(artifact):
 
 def _form_options(artifact):
     """Caption and structured data choices from the preview form."""
-    # The tick box is only on the page when English applies; no box = on.
-    add_english = bool(request.form.get("add_english")) \
-        or not request.form.get("english_choice")
+    # The tick boxes are only on the page when English applies; no boxes = on.
+    asked = bool(request.form.get("english_choice"))
+    add_caption = bool(request.form.get("add_english_caption")) or not asked
+    add_description = bool(request.form.get("add_english_description")) or not asked
     return {"add_sdc": bool(request.form.get("add_sdc")),
-            "add_english": add_english,
+            "add_english_caption": add_caption,
+            "add_english_description": add_description,
             "caption": " ".join(request.form.get("caption", "").split())[
                 :metadata.MAX_CAPTION_LENGTH],
             "caption_lang": _lang_code(request.form.get("caption_lang"))
             or metadata.language_of(artifact),
             "caption_en": " ".join(request.form.get("caption_en", "").split())[
-                :metadata.MAX_CAPTION_LENGTH] if add_english else "",
+                :metadata.MAX_CAPTION_LENGTH] if add_caption else "",
             "english": request.form.get("english", "").strip()}
 
 
 def _form_wikitext(opts):
-    """The description from the form, without English when it was unticked
+    """The description from the form, without English when that was unticked
     (the page's script already takes it out; this covers pages without it)."""
     wikitext = request.form.get("wikitext", "").strip()
-    return wikitext if opts["add_english"] else metadata.strip_english(wikitext)
+    return wikitext if opts["add_english_description"] else metadata.strip_english(wikitext)
 
 
 def _with_gallery(wikitext, artifact, from_index, to_index, filename):

@@ -64,19 +64,27 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-    const $addEnglish = document.getElementById('addEnglish');
-    const $englishParts = document.getElementById('englishParts');
-    if ($addEnglish && $wikitext) {
+    // English caption and English description each have a tick box.
+    const setPart = ($box) => {
+        const $part = document.getElementById($box.dataset.part);
+        if (!$part) { return; }
+        $part.classList.toggle('is-disabled-block', !$box.checked);
+        $part.querySelectorAll('input:not([type="checkbox"]), textarea').forEach((el) => {
+            el.disabled = !$box.checked;
+        });
+    };
+    const $addCaption = document.getElementById('addEnglishCaption');
+    if ($addCaption) {
+        $addCaption.addEventListener('change', () => setPart($addCaption));
+    }
+    const $addDescription = document.getElementById('addEnglishDescription');
+    if ($addDescription && $wikitext) {
         const englishBlock = /(?:<br\s*\/?>\s*\n?|[ \t]+)?\{\{en\|1=[^{}]*\}\}/g;
         let withEnglish = null;   // the description before English was taken out
         let withoutEnglish = null;
-        $addEnglish.addEventListener('change', () => {
-            const on = $addEnglish.checked;
-            if ($englishParts) {
-                $englishParts.classList.toggle('is-disabled-block', !on);
-                $englishParts.querySelectorAll('input, textarea').forEach((el) => { el.disabled = !on; });
-            }
-            if (!on) {
+        $addDescription.addEventListener('change', () => {
+            setPart($addDescription);
+            if (!$addDescription.checked) {
                 withEnglish = $wikitext.value;
                 $wikitext.value = $wikitext.value.replace(englishBlock, '');
                 withoutEnglish = $wikitext.value;
@@ -87,9 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     + 'text was not put back. Add it there, or reload the page to start again.';
             }
         });
-        if (!$addEnglish.checked && $englishParts) {
-            $englishParts.querySelectorAll('input, textarea').forEach((el) => { el.disabled = true; });
-        }
     }
 
     // Preview: a last reminder before a single upload.

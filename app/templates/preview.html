@@ -145,25 +145,19 @@
                 </div>
 
                 {% if caption_lang != 'en' %}
-                <div class="field english-toggle">
-                    <input type="hidden" name="english_choice" value="1">
-                    <label class="checkbox has-text-weight-semibold">
-                        <input type="checkbox" id="addEnglish" name="add_english" value="1" {% if add_english %}checked{% endif %}>
-                        Add English caption and description
+                <input type="hidden" name="english_choice" value="1">
+                <div class="field english-part {{ 'is-disabled-block' if not add_english_caption }}" id="englishCaptionPart">
+                    <label class="checkbox label english-tick">
+                        <input type="checkbox" id="addEnglishCaption" name="add_english_caption" value="1"
+                               data-part="englishCaptionPart" {% if add_english_caption %}checked{% endif %}>
+                        English caption
+                        {% if machine_translated and caption_en %}<span class="tag is-warning is-light ml-1">machine translation</span>{% endif %}
                     </label>
-                    <p class="help">
-                        {% if machine_translated %}Suggested by machine translation (MinT): check and correct it below. {% endif %}
-                        Untick to upload with the museum's language only; the English parts are then taken out
-                        of the file description.
-                    </p>
-                </div>
-                <div id="englishParts" {% if not add_english %}class="is-disabled-block"{% endif %}>
-                <div class="field">
-                    <label class="label" for="caption_en">English caption</label>
                     <div class="control">
-                        <input class="input" type="text" id="caption_en" name="caption_en" value="{{ caption_en }}" maxlength="{{ caption_max }}">
+                        <input class="input" type="text" id="caption_en" name="caption_en" value="{{ caption_en }}" maxlength="{{ caption_max }}"
+                               {% if not add_english_caption %}disabled{% endif %}>
                     </div>
-                    <p class="help">Added as a second caption in English.{% if machine_translated and caption_en %} Machine translated: please check it.{% endif %} Leave empty for none.</p>
+                    <p class="help">Added as a second caption in English.{% if machine_translated and caption_en %} Machine translated: please check it.{% endif %} Untick to leave it out.</p>
                 </div>
                 {% if english or machine_translated %}
                 <div class="box translation-box">
@@ -176,7 +170,8 @@
                         Translated with <a href="https://translate.wmcloud.org/" target="_blank" rel="noopener">MinT</a>,
                         Wikimedia's machine translation service. Machine translation makes mistakes:
                         compare it with the original and correct it. Your changes are copied into
-                        the <code>{{ '{{en|1=…}}' }}</code> part of the file description below.
+                        the <code>{{ '{{en|1=…}}' }}</code> parts of the file description below (description and title).
+                        Untick to upload without them.
                     </p>
                     <div class="columns">
                         {% if original_text %}
@@ -185,16 +180,19 @@
                             <div class="content is-size-7 original-text">{{ original_text|replace('<br />\n', '\n') }}</div>
                         </div>
                         {% endif %}
-                        <div class="column">
-                            <label class="label is-small" for="english">English</label>
+                        <div class="column english-part {{ 'is-disabled-block' if not add_english_description }}" id="englishDescriptionPart">
+                            <label class="checkbox label is-small english-tick">
+                                <input type="checkbox" id="addEnglishDescription" name="add_english_description" value="1"
+                                       data-part="englishDescriptionPart" {% if add_english_description %}checked{% endif %}>
+                                English: add to the file description
+                            </label>
                             <textarea class="textarea is-size-7" id="english" name="english" rows="6"
-                                      data-sync="wikitext">{{ english }}</textarea>
+                                      data-sync="wikitext" {% if not add_english_description %}disabled{% endif %}>{{ english }}</textarea>
                             <p class="help" id="englishSyncHelp"></p>
                         </div>
                     </div>
                 </div>
                 {% endif %}
-                </div>
                 {% endif %}
 
                 <div class="field">

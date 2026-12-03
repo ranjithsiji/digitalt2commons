@@ -158,5 +158,29 @@ def test_preview_has_english_tick_box(app, client):
     app.config["TRANSLATE_TO_ENGLISH"] = True
     _preview_mocks({**PD_PHOTO, "description": "Bogserbåt i hamnen."})
     page = client.get("/preview/021018179726").data.decode()
-    assert 'id="addEnglish" name="add_english" value="1" checked' in page
+    assert 'id="addEnglishCaption" name="add_english_caption" value="1"' in page
+    assert 'id="addEnglishDescription" name="add_english_description" value="1"' in page
+    assert page.count("checked>") >= 2
     assert 'class="button is-upload is-medium"' in page
+
+
+@responses.activate
+def test_english_caption_and_description_are_separate(app, client, login_as):
+    responses.get(API, json=PD_PHOTO)
+    login_as()
+    responses.get("https://mm.dimu.org/image/0231yxCPjBKh", body=b"\xff\xd8jpeg",
+                  content_type="image/jpeg")
+    responses.get(COMMONS, json={"query": {"tokens": {"csrftoken": "tok"},
+                                           "pages": [{"missing": True}], "allimages": []}})
+    responses.post(COMMONS, json={"upload": {"result": "Success", "filename": "F.jpg",
+                                             "imageinfo": {"descriptionurl": "https://c/F"}}})
+    responses.post(COMMONS, json={"success": 1})
+    # Keep the English caption, leave the English description out.
+    client.post("/upload/021018179726", data={
+        "image_index": 0, "filename": "F.jpg", "caption": "Bogserbåten", "caption_lang": "sv",
+        "english_choice": "1", "add_english_caption": "1", "caption_en": "The tugboat",
+        "wikitext": "|title = {{sv|1=Bogserbåten}} {{en|1=The tugboat}}"})
+    bodies = [c.request.body for c in responses.calls if c.request.method == "POST"]
+    bodies = [b.decode("utf-8", "replace") if isinstance(b, bytes) else (b or "") for b in bodies]
+    assert "{{en|1=" not in bodies[0]
+    assert "The+tugboat" in bodies[1]
