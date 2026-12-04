@@ -191,3 +191,32 @@ def test_production_places_keep_most_specific():
         {"name": "Sverige, Småland, Transjö"}, {"name": "Norge, Oslo"}]}]}}
     assert metadata.production_places(art) == \
         "Sverige, Småland, Transjö, Transjö glasbruk; Norge, Oslo"
+
+
+def test_museum_known_to_commons_but_not_to_the_template():
+    # SKMS has a label and category in {{DigitaltMuseum}} but
+    # Template:Oslobilder/normalize refuses it ("Unknown source").
+    art = dict(NC_THING, owner="SKMS", partOfCollection=None)
+    text = metadata.build_wikitext(art)
+    assert "{{DigitaltMuseum|" not in text
+    assert "DigitaltMuseum – Stavanger kunstmuseum]" in text  # name, not "SKMS"
+    assert "[[Category:Images from Digitalt Museum, Norway]]" in text
+    assert "[[Category:Media from the collection of Museum Stavanger]]" in text
+    assert metadata.make_filename(art).endswith(", Stavanger kunstmuseum NFL.25695, bilde 1.jpg")
+
+
+def test_template_museum_gets_no_extra_category():
+    art = dict(NC_THING, owner="LAR", partOfCollection=None)
+    text = metadata.build_wikitext(art)
+    assert "{{DigitaltMuseum|LAR|NFL.25695}}" in text
+    assert "[[Category:" not in text  # the template adds both categories
+    assert "DigitaltMuseum – Larvik museum]" in text
+
+
+def test_extended_template_gets_wikidata_and_category():
+    art = dict(NC_THING, owner="NVIM")
+    text = metadata.build_wikitext(art, extended_templates=True)
+    assert "|institution_qid=Q6976969|" \
+           "category=Media from the Norsk Vasskraft- og Industristadmuseum}}" in text
+    text = metadata.build_wikitext(PD_PHOTO, extended_templates=True)
+    assert "|institution_qid=Q1787641|category=Images from the Swedish Railway Museum}}" in text

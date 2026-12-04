@@ -22,6 +22,59 @@ NO_TEMPLATE_OWNERS = {
 # (see Template:DigitaltMuseum Sweden/normalize on Commons).
 SE_TEMPLATE_OWNERS = {"S-JVM": "JÄM", "S-SKA": "SKA", "S-SKN": "SKA"}
 
+# Museums named in {{DigitaltMuseum}}, {{Oslobilder}} and
+# {{DigitaltMuseum Sweden}} on Commons: template code -> (name, Wikidata
+# item, Commons category). HFU, NVIM, SKMS, SM and WF have a label and a
+# category there but Template:Oslobilder/normalize does not accept them,
+# so they never get {{DigitaltMuseum}} (it would show "Unknown source").
+MUSEUMS = {
+    "ARB": ("Arbeiderbevegelsens arkiv og bibliotek", "Q16893838",
+            "Media from Arbeiderbevegelsens arkiv og bibliotek"),
+    "BAR": ("Oslo byarkiv", "Q11994264", "Media from the collection of Oslo City Archives"),
+    "EM": ("Eidsvoll 1814", "Q11184985", "Media from the collection of Eidsvoll 1814"),
+    "GM": ("Glomdalsmuseet", "Q15727804", "Media from Glomdalsmuseet"),
+    "HH": ("Domkirkeodden", "Q5697531", "Media from Domkirkeodden"),
+    "HS": ("Hvalfangstmuseet i Sandefjord", "Q1512515",
+           "Media from the Whaling Museum in Sandefjord"),
+    "HFU": ("Hardanger folkemuseum", "Q19373643", "Media from Hardanger Folkemuseum"),
+    "KFS": ("DEXTRA Photo / Norsk Teknisk Museum", None,
+            "Media from the Norwegian Museum of Science and Technology"),
+    "LAR": ("Larvik museum", "Q11983381", "Media from the collection of Larvik Museum"),
+    "NF": ("Norsk Folkemuseum", "Q937521", "Photos from Norwegian Museum of Cultural History"),
+    "NF-A": ("Norsk Farmasihistorisk Museum", "Q2276082",
+             "Media from the collection of Norwegian Pharmacy Museum"),
+    "NSM": ("Norsk Maritimt Museum", "Q1334270", "Media from the Norwegian Maritime Museum"),
+    "NTM": ("Norsk Teknisk Museum", "Q7061184",
+            "Media from the Norwegian Museum of Science and Technology"),
+    "NVIM": ("Norsk Vasskraft- og Industristadmuseum", "Q6976969",
+             "Media from the Norsk Vasskraft- og Industristadmuseum"),
+    "OMU": ("Oslo Museum", "Q6877320", "Media from the collection of Oslo Museum"),
+    "UBB": ("Universitetsbiblioteket i Bergen", "Q12719270",
+            "Media from the University of Bergen Library"),
+    "SKMS": ("Stavanger kunstmuseum", "Q12002797",
+             "Media from the collection of Museum Stavanger"),
+    "SM": ("Sunnmøre museum", "Q2366575", "Media from the collection of Sunnmøre museum"),
+    "SKU": ("Saviomuseet", "Q16799144", "Media from the collection of Saviomuseet"),
+    "TELE": ("Telemuseet", "Q81181513", "Media from the Norwegian Telecom Museum"),
+    "WF": ("Kystmuseet i Nord-Trøndelag", "Q11992651", "Media from Kystmuseet i Nord-Trøndelag"),
+    "TFM-SVB": ("Sverresborg Trøndelag Folkemuseum", "Q6516903",
+                "Media from Sverresborg Trøndelag Folkemuseum"),
+    "ROM": ("Romsdalsmuseet", "Q6516023", "Media from Romsdalsmuseet"),
+    "ØFB": ("Østfoldmuseene", "Q14556610", "Media from Østfoldmuseene"),
+    "FBIB": ("Finnmark fylkesbibliotek", "Q81181423", "Images from Finnmark fylkesbibliotek"),
+    "JÄM": ("Järnvägsmuseet", "Q1787641", "Images from the Swedish Railway Museum"),
+    "SKA": ("Skansen", "Q725108", "Images from Skansen"),
+}
+# DigitaltMuseum owner codes that are not the template code.
+MUSEUM_ALIASES = {"NFA": "NF-A", "S-JVM": "JÄM", "S-SKA": "SKA", "S-SKN": "SKA"}
+
+
+def museum_info(artifact):
+    """(name, Wikidata item, Commons category) of the artifact's museum
+    when the Commons templates know it, else None."""
+    owner = _clean(artifact.get("owner")).upper()
+    return MUSEUMS.get(MUSEUM_ALIASES.get(owner, owner))
+
 # Wikidata items used in structured data
 Q_COPYRIGHTED = "Q50423863"
 Q_PUBLIC_DOMAIN = "Q19652"
@@ -280,7 +333,9 @@ def source_template(artifact, extended=False, license_info=None, image=None):
                 ("collection", (artifact.get("partOfCollection") or {}).get("name")),
                 ("title", artifact.get("title")),
                 ("license", (license_info or {}).get("raw")),
-                ("media", (image or {}).get("mediaId"))):
+                ("media", (image or {}).get("mediaId")),
+                ("institution_qid", (museum_info(artifact) or (None, None))[1]),
+                ("category", (museum_info(artifact) or (None, None, None))[2])):
             value = _wiki_escape(value)
             if value and not (key == "collection" and value.upper() in (
                     owner, _wiki_escape(owner_name(artifact)).upper())):
@@ -295,7 +350,9 @@ def source_template(artifact, extended=False, license_info=None, image=None):
 
 def owner_name(artifact):
     coll = artifact.get("partOfCollection") or {}
-    return _clean((coll.get("owner") or {}).get("name")) or _clean(artifact.get("owner"))
+    museum = museum_info(artifact)
+    return (_clean((coll.get("owner") or {}).get("name")) or (museum and museum[0])
+            or _clean(artifact.get("owner")))
 
 
 IMAGE_WORDS = {"sv": "bild", "nb": "bilde", "nn": "bilete", "da": "billede"}
@@ -657,6 +714,9 @@ def build_categories(artifact, extended=False):
     if not template_cats:
         cats.append("Images from Digitalt Museum, Sweden" if country_of(artifact) == "se"
                     else "Images from Digitalt Museum, Norway")
+        museum = museum_info(artifact)
+        if museum and museum[2]:
+            cats.append(museum[2])
     return cats
 
 
