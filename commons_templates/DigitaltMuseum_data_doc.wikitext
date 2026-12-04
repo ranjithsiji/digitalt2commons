@@ -1,0 +1,135 @@
+{{Documentation subpage}}
+{{TemplateBox
+|1=id
+|1d=DigitaltMuseum's unique id of the object, the number at the end of its page address (for example <code>0210214909466</code> in <code><nowiki>https://digitaltmuseum.se/0210214909466</nowiki></code>). Without it the template shows an error.
+|1def=
+|1stat=required
+|1type=line
+
+|2=country
+|2d=Which DigitaltMuseum site the object is on: <code>no</code> (digitaltmuseum.no, Norway) or <code>se</code> (digitaltmuseum.se, Sweden). Also sets the category: [[:Category:Images from Digitalt Museum, Norway]] or [[:Category:Images from Digitalt Museum, Sweden]].
+|2def=no
+|2stat=suggested
+|2type=line
+
+|3=identifier
+|3d=The museum's own inventory or image number (for example <code>NF.1906-1573</code> or <code>M 68419</code>). Shown as the link text; when empty, the id is shown instead.
+|3def=
+|3stat=suggested
+|3type=line
+
+|4=institution
+|4d=Name of the museum or archive that owns the object, as DigitaltMuseum gives it. The museum part of the line is only shown when this is filled in.
+|4def=
+|4stat=suggested
+|4type=line
+
+|5=institution_qid
+|5d=Wikidata item of the museum (for example <code>Q937521</code> for Norsk Folkemuseum). When given, the museum's name is shown from Wikidata in the reader's language instead of the text in <code>institution</code>. Only used together with <code>institution</code>.
+|5def=
+|5stat=optional
+|5type=line
+
+|6=collection
+|6d=The collection ('''samling''') within the museum. Shown in brackets after the museum. Free-form.
+|6def=
+|6stat=optional
+|6type=line
+
+|7=title
+|7d=The object's title on DigitaltMuseum, in the original language.
+|7def=
+|7stat=optional
+|7type=line
+
+|8=license
+|8d=The license as DigitaltMuseum states it (for example <code>CC by</code> or <code>PDM</code>). Only shown for reference: the file page still needs its own license template.
+|8def=
+|8stat=optional
+|8type=line
+
+|9=media
+|9d=DigitaltMuseum's media id of the image (for example <code>069EGLhFsrk64</code>). Adds a link to the image in full resolution on mm.dimu.org.
+|9def=
+|9stat=optional
+|9type=line
+
+|10=category
+|10d=One extra category for the file, without the <code>Category:</code> prefix, usually the museum's own category (for example <code>Media from the collection of Museum Stavanger</code>).
+|10def=
+|10stat=optional
+|10type=wiki-page-name
+
+|name=DigitaltMuseum data
+|desc=Source line for a file copied from [https://digitaltmuseum.org DigitaltMuseum] (digitaltmuseum.no and digitaltmuseum.se). It works for '''every''' museum and archive on DigitaltMuseum, in Norway and in Sweden, and links straight to the object's page.
+
+It shows the museum (from Wikidata when <code>institution_qid</code> is given), the collection, a link to the object, the title, the license and a link to the image in full resolution. For example:
+
+: Kulturparken Småland/Smålands museum (Smålands museum): DigitaltMuseum [https://digitaltmuseum.se/0210214909466 M 68419] – ''Vas'' – CC by (full resolution)
+
+On file pages it adds [[:Category:Images from Digitalt Museum, Norway]] or [[:Category:Images from Digitalt Museum, Sweden]], and the category given in <code>category</code>.
+
+This is a separate template from {{tl|DigitaltMuseum}} and {{tl|DigitaltMuseum Sweden}}, which are used on thousands of files and only know the museums listed in [[Template:Oslobilder/normalize]] and [[Template:DigitaltMuseum Sweden/normalize]]. Those templates are not changed. Files that use them do not need to be changed either.
+|namespace=File
+|usergroup=all
+|placement=source
+|usage-notes=Put it in the <code>source</code> field of {{tl|Information}}, {{tl|Artwork}} or {{tl|Photograph}}, usually after a link to the object page. The [https://digitalt2commons.toolforge.org Digitalt2Commons] tool writes it with all parameters filled in.
+|type=other
+|example=id=0210214909466 |country=se |identifier=M 68419 |institution=Kulturparken Småland/Smålands museum |collection=Smålands museum |title=Vas |license=CC by |media=069EGLhFsrk64
+|example-value=Kulturparken Småland/Smålands museum (Smålands museum): DigitaltMuseum [https://digitaltmuseum.se/0210214909466 M 68419] – ''Vas'' – CC by ([https://mm.dimu.org/image/069EGLhFsrk64?dimension=max&mediaType=image/jpeg full resolution])
+|i18n-method=
+|i18n-desc=
+|seealso=
+* {{tl|DigitaltMuseum}}: the older source template for Norwegian museums
+* {{tl|DigitaltMuseum Sweden}}: the older source template for Swedish museums
+* {{tl|DigitaltMuseum link}}
+* {{tl|DigitaltMuseum description}}
+|setscats=
+* [[:Category:Images from Digitalt Museum, Norway]] or [[:Category:Images from Digitalt Museum, Sweden]]
+* the category given in <code>category</code>
+|lines=multi
+|shorthand=
+|relieson=
+* {{tl|Label}}
+* {{tl|Iffile}}
+* {{tl|Error}}
+}}
+
+== Examples ==
+A Norwegian object, with the museum's name from Wikidata and the museum's category:
+<pre>
+{{DigitaltMuseum data
+ |id              = 011023131192
+ |country         = no
+ |identifier      = NF.1906-1573
+ |institution     = Norsk Folkemuseum
+ |institution_qid = Q937521
+ |title           = Brudekrone
+ |license         = CC by-sa
+ |category        = Photos from Norwegian Museum of Cultural History
+}}
+</pre>
+
+A Swedish object:
+<pre>
+{{DigitaltMuseum data
+ |id          = 0210214909466
+ |country     = se
+ |identifier  = M 68419
+ |institution = Kulturparken Småland/Smålands museum
+ |collection  = Smålands museum
+ |title       = Vas
+ |license     = CC by
+ |media       = 069EGLhFsrk64
+}}
+</pre>
+
+The smallest call: only the id. The link text is then the id.
+<pre>
+{{DigitaltMuseum data|id=011023131192}}
+</pre>
+
+<includeonly>
+[[Category:Source templates]]
+[[Category:Digitalt Museum]]
+</includeonly>

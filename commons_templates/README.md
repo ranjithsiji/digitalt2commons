@@ -41,6 +41,10 @@ One template for Norway and Sweden and for every museum on DigitaltMuseum:
 }}
 ```
 
+The tool fills in `institution_qid` and `category` for the museums that
+`{{DigitaltMuseum}}`, `{{Oslobilder}}` and `{{DigitaltMuseum Sweden}}` name
+(the `MUSEUMS` table in `app/metadata.py`).
+
 It renders as "Kulturparken Småland/Smålands museum (Smålands museum):
 DigitaltMuseum [M 68419](https://digitaltmuseum.se/0210214909466) – *Vas* –
 CC by (full resolution)". On file pages it adds `Images from Digitalt Museum,
@@ -49,7 +53,9 @@ Sweden` or `…, Norway`.
 ## Steps to start using it
 
 1. Create `Template:DigitaltMuseum data` on Commons from
-   `DigitaltMuseum_data.wikitext`, and a `/doc` page with the table above.
+   `DigitaltMuseum_data.wikitext`, and `Template:DigitaltMuseum data/doc`
+   from `DigitaltMuseum_data_doc.wikitext` (a `{{TemplateBox}}` page, which
+   also gives the template its TemplateData).
    Try it first in your user space, e.g. `User:<you>/DigitaltMuseum data`.
 2. Optionally mention it on
    [Template talk:DigitaltMuseum](https://commons.wikimedia.org/wiki/Template_talk:DigitaltMuseum).
