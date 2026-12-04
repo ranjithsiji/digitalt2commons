@@ -106,13 +106,61 @@
         </div>
     </section>
 
-    <footer class="footer">
-        <div class="content has-text-centered is-size-7">
-            <p>
-                <a href="{{ url_for('main.about') }}">About Digitalt2Commons</a>
-                {% if app_version %}· version {{ app_version }}{% endif %}
-                · Not affiliated with DigitaltMuseum or the Wikimedia Foundation.
-            </p>
+    <footer class="footer site-footer">
+        <div class="container">
+            <div class="columns is-multiline footer-columns">
+                <div class="column is-12-tablet is-4-desktop footer-about">
+                    <a class="footer-brand" href="{{ url_for('main.index') }}">
+                        <span class="brand-mark" aria-hidden="true">D<span>2</span>C</span>
+                        <span>Digitalt2Commons</span>
+                    </a>
+                    <p>
+                        Copies freely licensed images from DigitaltMuseum (Norway and Sweden)
+                        to Wikimedia Commons in full resolution, with the museum's description,
+                        license and source.
+                    </p>
+                    <p class="footer-note">
+                        <i class="fas fa-circle-info" aria-hidden="true"></i>
+                        You upload with your own Commons account and are responsible for each file:
+                        check the license and the description before you upload.
+                    </p>
+                </div>
+                <nav class="column is-4-tablet is-2-desktop" aria-label="This tool">
+                    <p class="footer-heading">This tool</p>
+                    <ul>
+                        <li><a href="{{ url_for('main.search') }}">Search</a></li>
+                        <li><a href="{{ url_for('main.index') }}#upload">Upload</a></li>
+                        {% if current_user %}<li><a href="{{ url_for('dashboard.index') }}">My dashboard</a></li>{% endif %}
+                        <li><a href="{{ url_for('main.about') }}">About and help</a></li>
+                        {% if source_url %}<li><a href="{{ source_url }}" target="_blank" rel="noopener">Source code</a></li>{% endif %}
+                        {% if issues_url %}<li><a href="{{ issues_url }}" target="_blank" rel="noopener">Report a problem</a></li>{% endif %}
+                    </ul>
+                </nav>
+                <nav class="column is-4-tablet is-3-desktop" aria-label="DigitaltMuseum">
+                    <p class="footer-heading">DigitaltMuseum</p>
+                    <ul>
+                        <li><a href="https://dok.digitaltmuseum.org/en" target="_blank" rel="noopener">About DigitaltMuseum</a></li>
+                        <li><a href="https://dok.digitaltmuseum.org/en/terms-of-use" target="_blank" rel="noopener">Terms of use</a></li>
+                        <li><a href="https://api.dimu.org/doc/public_api.html" target="_blank" rel="noopener">API documentation</a></li>
+                        <li><a href="https://digitaltmuseum.no/" target="_blank" rel="noopener">digitaltmuseum.no</a>
+                            · <a href="https://digitaltmuseum.se/" target="_blank" rel="noopener">digitaltmuseum.se</a></li>
+                    </ul>
+                </nav>
+                <nav class="column is-4-tablet is-3-desktop" aria-label="Wikimedia Commons">
+                    <p class="footer-heading">Wikimedia Commons</p>
+                    <ul>
+                        <li><a href="https://commons.wikimedia.org/wiki/Main_Page" target="_blank" rel="noopener">Wikimedia Commons</a></li>
+                        <li><a href="https://commons.wikimedia.org/wiki/Commons:Licensing" target="_blank" rel="noopener">Licensing policy</a></li>
+                        <li><a href="https://commons.wikimedia.org/wiki/Category:Digitalt_Museum" target="_blank" rel="noopener">Digitalt Museum on Commons</a></li>
+                        <li><a href="https://wikitech.wikimedia.org/wiki/Wikitech:Cloud_Services_Terms_of_use" target="_blank" rel="noopener">Toolforge terms of use</a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-bottom">
+                <span>Digitalt2Commons{% if app_version %} {{ app_version }}{% endif %} · code under the MIT license</span>
+                <span>Not affiliated with DigitaltMuseum or the Wikimedia Foundation.
+                    Images and texts belong to the museums and keep their own licenses.</span>
+            </div>
         </div>
     </footer>
 

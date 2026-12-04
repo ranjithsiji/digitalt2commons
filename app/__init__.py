@@ -53,7 +53,9 @@ def create_app(config_name=None, instance_path=None):
                 "announcement": settings.get("announcement"),
                 "announcement_level": settings.get("announcement_level"),
                 "app_version": app.config.get("VERSION"),
-                "commons_logo": app.config.get("COMMONS_LOGO_URL")}
+                "commons_logo": app.config.get("COMMONS_LOGO_URL"),
+                "source_url": app.config.get("SOURCE_URL"),
+                "issues_url": app.config.get("ISSUES_URL")}
 
     @app.template_filter("dt")
     def format_datetime(value, fmt="%Y-%m-%d %H:%M"):

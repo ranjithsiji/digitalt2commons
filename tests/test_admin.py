@@ -317,3 +317,11 @@ def test_login_never_returns_to_another_site(app, client):
 def test_header_login_link_carries_current_page(client):
     page = client.get("/search?q=vas").data.decode()
     assert "/login?next=/search?q%3Dvas" in page or "/login?next=%2Fsearch%3Fq%3Dvas" in page
+
+
+def test_footer_links(client):
+    page = client.get("/about").data.decode()
+    assert 'href="https://dok.digitaltmuseum.org/en"' in page
+    assert 'href="https://dok.digitaltmuseum.org/en/terms-of-use"' in page
+    assert "https://github.com/Ranjithsiji/digitalt2commons/issues" in page
+    assert "Not affiliated with DigitaltMuseum" in page
