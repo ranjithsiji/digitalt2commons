@@ -19,8 +19,9 @@ Nothing uses it until an admin of this tool switches it on.
   `{{DigitaltMuseum|NF|NF.1906-1573}}` and `{{DigitaltMuseum Sweden|JÄM|JvmKDAM00787}}`.
 - For other museums it writes a plain link to the object page, plus the
   category `Images from Digitalt Museum, Norway` or `…, Sweden`.
-- Every file also links the object page and the full-resolution image in
-  `|source=`, so no information is lost either way.
+- Every file also links the object page in `|source=`, so no information is
+  lost either way. The image's own address on DigitaltMuseum's image server is
+  not in the API documentation, so it is not linked.
 
 ## The new template
 
@@ -36,7 +37,6 @@ One template for Norway and Sweden and for every museum on DigitaltMuseum:
  |collection  = Smålands museum
  |title       = Vas
  |license     = CC by
- |media       = 069EGLhFsrk64                 (optional: links the full-resolution image)
  |category    =                               (optional: one extra category)
 }}
 ```
@@ -47,7 +47,7 @@ The tool fills in `institution_qid` and `category` for the museums that
 
 It renders as "Kulturparken Småland/Smålands museum (Smålands museum):
 DigitaltMuseum [M 68419](https://digitaltmuseum.se/0210214909466) – *Vas* –
-CC by (full resolution)". On file pages it adds `Images from Digitalt Museum,
+CC by". On file pages it adds `Images from Digitalt Museum,
 Sweden` or `…, Norway`.
 
 ## Steps to start using it

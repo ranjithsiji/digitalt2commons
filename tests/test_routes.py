@@ -34,6 +34,10 @@ def test_preview_free_and_nonfree(client):
     assert r.status_code == 200
     assert b"DigitaltMuseum Sweden|J\xc3\x84M" in r.data
     assert b"Log in and upload" in r.data
+    # Only documented image addresses on the page; no full-resolution link.
+    assert b"https://ems.dimu.org/image/" in r.data and b"dimension=1200x1200" in r.data
+    assert b"mm.dimu.org" not in r.data and b"dimension=max" not in r.data
+    assert b"Full-resolution" not in r.data
 
     responses.replace(responses.GET, API, json=NC_THING)
     r = client.get("/preview/011023290718?image=1")

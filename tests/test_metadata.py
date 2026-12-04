@@ -48,8 +48,7 @@ def test_unknown_owner_falls_back_to_plain_link():
 def test_extended_templates_cover_unknown_owner():
     text = metadata.build_wikitext(NC_THING, extended_templates=True)
     assert "{{DigitaltMuseum data|id=011023290718|country=no|identifier=NFL.25695|" \
-           "institution=Some Museum|title=Limklemme &#124; test|license=CC by-nc|" \
-           "media=03VUqymD2h}}" in text
+           "institution=Some Museum|title=Limklemme &#124; test|license=CC by-nc}}" in text
     assert "{{DigitaltMuseum|" not in text and "[[Category:Images from" not in text
     text = metadata.build_wikitext(PD_PHOTO, extended_templates=True)
     assert "{{DigitaltMuseum data|id=021018179726|country=se|" in text
@@ -116,14 +115,14 @@ def test_multiple_images_link_each_other():
     second = metadata.build_wikitext(art, image_index=1)
     assert f"<gallery>\nFile:{names[1]}\n</gallery>" in first
     assert f"<gallery>\nFile:{names[0]}\n</gallery>" in second
-    assert "03VUqymD2i" in second and "Haakon Michael Harriss" not in second
+    assert "Haakon Michael Harriss" in first and "Haakon Michael Harriss" not in second
     # The user's text for image 1, made to fit image 2.
     edited = first.replace("|description      = ", "|description      = Checked by me")
     adapted = metadata.adapt_wikitext(edited, art, 0, 1, names)
     assert "Checked by me" in adapted
     assert f"File:{names[0]}" in adapted and f"File:{names[1]}" not in adapted
-    assert "03VUqymD2i" in adapted and "03VUqymD2h" not in adapted
     assert "Haakon Michael Harriss" not in adapted
+    assert " |author           = Some Museum\n" in adapted  # no stray " / "
 
 
 def test_wikidata_item_leaves_object_facts_to_wikidata():
@@ -220,3 +219,11 @@ def test_extended_template_gets_wikidata_and_category():
            "category=Media from the Norsk Vasskraft- og Industristadmuseum}}" in text
     text = metadata.build_wikitext(PD_PHOTO, extended_templates=True)
     assert "|institution_qid=Q1787641|category=Images from the Swedish Railway Museum}}" in text
+
+
+def test_no_image_server_link_on_commons():
+    # The image server address is not in the API documentation: never link it.
+    art = {**NC_THING, "licenses": [{"code": "by", "system": "CC"}]}
+    for extended in (False, True):
+        text = metadata.build_wikitext(art, image_index=1, extended_templates=extended)
+        assert "dimu.org/image" not in text and "dimension=" not in text

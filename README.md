@@ -11,8 +11,10 @@ caption and structured data.
    the `simple_json` record plus the full record for materials, techniques, dimensions and
    inscriptions.
 3. You get a preview with:
-   - the full-resolution image (`https://mm.dimu.org/image/<mediaId>?dimension=max&mediaType=image/jpeg`;
-     DigitaltMuseum serves full resolution only for freely licensed images);
+   - the image, shown from the documented image server
+     (`https://ems.dimu.org/image/<mediaId>?dimension=1200x1200`), and a link to the object page.
+     The upload itself fetches the largest image on the server side; that address is not in
+     the API documentation, so it is never shown as a link, on the tool's pages or on Commons;
    - an editable file name, caption (with language) and wikitext: `{{Photograph}}` for photographs,
      `{{Artwork}}` for museum objects (artist, title, object type, medium, dimensions, inscriptions,
      accession number, object history), with `|wikidata=` when the object has a Wikidata item
@@ -35,7 +37,7 @@ caption and structured data.
 
 - **Search** DigitaltMuseum (free licenses only by default; filter by country, type and museum),
   or paste an object link, from the two blocks on the home page.
-- **Preview and upload** with full-resolution image, editable file name, caption and wikitext.
+- **Preview and upload** in the largest available size, with editable file name, caption and wikitext.
 - **My dashboard** for every user: their uploads (with status and links), statistics and activity.
 - **Admin screen**: overview with statistics, users (make admin, block with a reason, notes),
   activity log (filter and search), all uploads (filter, CSV export) and app settings.

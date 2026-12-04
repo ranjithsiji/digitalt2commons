@@ -13,9 +13,15 @@ from requests.exceptions import RequestException
 
 logger = logging.getLogger(__name__)
 
-# Image server. ``dimension=max`` returns the full-resolution original for
-# freely licensed images (restricted licenses are capped at 1200px), and
-# ``mediaType=image/jpeg`` makes the server return JPEG instead of WebP.
+# Images shown on our pages use the image server and sizes that the API
+# documentation describes (https://api.dimu.org/doc/public_api.html,
+# "Bilde for objektet"): ems.dimu.org/image/<id>?dimension=<size>.
+SHOWN_IMAGE_BASE = "https://ems.dimu.org/image"
+SHOWN_DIMENSIONS = ("57x57-crop", "145x105", "167x167", "174x156-crop", "250x250", "400x400",
+                    "600x380", "600x600", "720x480", "800x800", "1200x1200")
+# The upload itself fetches the largest image on the server side
+# (``dimension=max``, as JPEG). The documentation does not describe that
+# address, so it is never shown as a link: not on our pages, not on Commons.
 IMAGE_BASE = "https://mm.dimu.org/image"
 
 DM_HOSTS = ("digitaltmuseum.org", "digitaltmuseum.no", "digitaltmuseum.se")
@@ -312,16 +318,24 @@ class DigitaltMuseumClient:
 
     @classmethod
     def full_image_url(cls, media_id):
-        """URL of the highest available resolution, as JPEG."""
+        """URL of the highest available resolution, as JPEG. Only for
+        download_image(): not documented, so never shown to anyone."""
         return cls.image_url(media_id, "max")
+
+    @staticmethod
+    def shown_image_url(media_id, dimension="1200x1200"):
+        """A documented image address, for images shown on our pages."""
+        if dimension not in SHOWN_DIMENSIONS:
+            raise ValueError(f"Not a documented image size: {dimension}")
+        return f"{SHOWN_IMAGE_BASE}/{media_id}?dimension={dimension}"
 
     @classmethod
     def preview_image_url(cls, media_id):
-        return cls.image_url(media_id, "1200x1200")
+        return cls.shown_image_url(media_id, "1200x1200")
 
     @classmethod
     def thumbnail_url(cls, media_id):
-        return cls.image_url(media_id, "250x250")
+        return cls.shown_image_url(media_id, "250x250")
 
     def download_image(self, media_id, max_bytes=100 * 1024 * 1024):
         """Download the full-resolution JPEG. Returns ``(bytes, content_type)``."""

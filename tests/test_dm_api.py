@@ -23,6 +23,15 @@ def test_parse_reference_rejects(text):
         parse_artifact_reference(text)
 
 
+def test_shown_images_use_documented_addresses():
+    assert DigitaltMuseumClient.preview_image_url("abc") == \
+        "https://ems.dimu.org/image/abc?dimension=1200x1200"
+    assert DigitaltMuseumClient.thumbnail_url("abc") == \
+        "https://ems.dimu.org/image/abc?dimension=250x250"
+    with pytest.raises(ValueError):
+        DigitaltMuseumClient.shown_image_url("abc", "max")
+
+
 def test_full_image_url_is_max_jpeg():
     url = DigitaltMuseumClient.full_image_url("abc")
     assert url == "https://mm.dimu.org/image/abc?dimension=max&mediaType=image/jpeg"

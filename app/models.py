@@ -74,8 +74,8 @@ class Upload(db.Model):
     def thumbnail_url(self):
         if not self.media_id:
             return None
-        return (f"https://mm.dimu.org/image/{self.media_id}"
-                "?dimension=250x250&mediaType=image/jpeg")
+        from .dm_api import DigitaltMuseumClient
+        return DigitaltMuseumClient.thumbnail_url(self.media_id)
 
 
 class Activity(db.Model):

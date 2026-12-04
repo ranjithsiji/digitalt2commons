@@ -333,7 +333,6 @@ def source_template(artifact, extended=False, license_info=None, image=None):
                 ("collection", (artifact.get("partOfCollection") or {}).get("name")),
                 ("title", artifact.get("title")),
                 ("license", (license_info or {}).get("raw")),
-                ("media", (image or {}).get("mediaId")),
                 ("institution_qid", (museum_info(artifact) or (None, None))[1]),
                 ("category", (museum_info(artifact) or (None, None, None))[2])):
             value = _wiki_escape(value)
@@ -751,9 +750,6 @@ def build_wikitext(artifact, image=None, license_info=None, categories=None,
     source_lines = [f"[{url} DigitaltMuseum – {owner}]"]
     if template:
         source_lines.append(template)
-    if image and image.get("mediaId"):
-        source_lines.append(f"Image: [https://mm.dimu.org/image/{image['mediaId']}"
-                            f"?dimension=max&mediaType=image/jpeg {image['mediaId']}]")
     permission = f"License on DigitaltMuseum: {_wiki_escape(license_info['raw'])}"
     if details.get("license_note"):
         permission += f"<br />\n{_wiki_escape(details['license_note'])}"
@@ -849,17 +845,20 @@ def _artists(artifact):
 
 def adapt_wikitext(wikitext, artifact, from_index, to_index, filenames, old_filenames=None):
     """The user's description of image ``from_index``, made to fit image
-    ``to_index`` of the same object: its image link, photographer and
-    other versions gallery. Parts the user rewrote are left alone."""
+    ``to_index`` of the same object: its photographer and other versions
+    gallery. Parts the user rewrote are left alone."""
     images = get_images(artifact)
     src, dst = images[from_index], images[to_index]
     text = wikitext
-    if src.get("mediaId") and dst.get("mediaId"):
-        text = text.replace(src["mediaId"], dst["mediaId"])
     if artifact.get("type") != "Photograph":
         old, new = get_creator(artifact, src), get_creator(artifact, dst)
         if old != new and "{{unknown" not in old:
-            text = text.replace(old, new if "{{unknown" not in new else "", 1)
+            if "{{unknown" in new:
+                # "Photographer / Museum" becomes "Museum", not " / Museum".
+                text = text.replace(f"{old} / ", "", 1) if f"{old} / " in text \
+                    else text.replace(old, "", 1)
+            else:
+                text = text.replace(old, new, 1)
     old_gallery = other_versions(old_filenames or filenames, from_index)
     new_gallery = other_versions(filenames, to_index)
     if old_gallery and old_gallery in text:

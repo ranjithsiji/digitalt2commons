@@ -175,7 +175,6 @@ def _build_preview(artifact, image_index, draft=None, warnings=None):
                 caption_max=metadata.MAX_CAPTION_LENGTH,
                 details=metadata.get_details(artifact), upload_warnings=warnings or {},
                 object_url=metadata.object_url(artifact),
-                full_url=image and DigitaltMuseumClient.full_image_url(image["mediaId"]),
                 preview_url=image and DigitaltMuseumClient.preview_image_url(image["mediaId"]),
                 thumb=DigitaltMuseumClient.thumbnail_url)
 
