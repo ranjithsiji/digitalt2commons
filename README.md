@@ -72,6 +72,8 @@ The project uses [uv](https://docs.astral.sh/uv/).
 ```bash
 cp .env.example .env        # then fill in the values
 ./run.sh                    # uv sync + flask dev server on http://localhost:5000
+./run.sh migrate            # create / update the database tables
+./run.sh help               # all commands (install, migrate, flask ...)
 ```
 
 Or step by step:

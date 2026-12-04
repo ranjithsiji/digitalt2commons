@@ -101,6 +101,12 @@ The tables are created and changed by **migrations** (Flask-Migrate / Alembic, i
 webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi init-db'
 ```
 
+Or, inside `webservice python3.13 shell` (the tool's venv is found by itself; uv is not needed):
+
+```bash
+cd $HOME/www/python/src && ./run.sh install && ./run.sh migrate
+```
+
 It prints `Database is up to date: tools.db.svc.wikimedia.cloud/s56884__digitalt2commons`.
 `init-db` runs all migrations that have not run yet and is safe to run any number of times.
 If the database already has the tables from an older version (made before migrations
