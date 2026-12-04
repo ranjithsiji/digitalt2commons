@@ -2,7 +2,8 @@
 # run.sh — helper for Digitalt2Commons.
 #
 #   ./run.sh            start the Flask dev server (local development only)
-#   ./run.sh install    install the dependencies
+#   ./run.sh install    uv sync the packages (into the active / Toolforge venv if any)
+#   ./run.sh venv       rebuild the Toolforge venv ($HOME/www/python/venv) with uv
 #   ./run.sh migrate    create / update the database tables (flask init-db)
 #   ./run.sh flask ...  any other flask command, e.g. ./run.sh flask make-admin "Name"
 #
@@ -39,7 +40,15 @@ find_uv() {
 
 flask_cmd() {
     if [ -n "$VENV" ]; then
-        "$VENV/bin/flask" --app wsgi "$@"
+        if [ -x "$VENV/bin/flask" ]; then
+            "$VENV/bin/flask" --app wsgi "$@"
+        elif [ -x "$VENV/bin/python" ] && "$VENV/bin/python" -c "import flask" 2>/dev/null; then
+            "$VENV/bin/python" -m flask --app wsgi "$@"
+        else
+            echo "✗ Flask is not installed in $VENV." >&2
+            echo "  Run ./run.sh install first (uv sync into it), or ./run.sh venv to rebuild it." >&2
+            exit 1
+        fi
     else
         local uv
         uv="$(find_uv)" || {
@@ -50,20 +59,51 @@ flask_cmd() {
     fi
 }
 
+# Toolforge's web service runs in this venv; it gets no dev packages.
+TOOLFORGE_VENV="$HOME/www/python/venv"
+
 install_deps() {
-    if [ -n "$VENV" ]; then
-        echo "→ Installing requirements.txt into $VENV"
-        "$VENV/bin/pip" install --quiet --upgrade pip
+    local uv=""
+    uv="$(find_uv)" || true
+    if [ -n "$uv" ]; then
+        if [ -n "$VENV" ]; then
+            # uv sync normally installs into the project's .venv; point it at
+            # the venv the app runs in instead.
+            local extra=()
+            if [ "$VENV" = "$TOOLFORGE_VENV" ]; then
+                extra=(--no-dev)
+            fi
+            echo "→ uv sync into $VENV"
+            UV_PROJECT_ENVIRONMENT="$VENV" "$uv" sync --locked ${extra[@]+"${extra[@]}"}
+        else
+            echo "→ uv sync ($uv)"
+            "$uv" sync --locked
+        fi
+    elif [ -n "$VENV" ] && [ -x "$VENV/bin/pip" ]; then
+        echo "! uv not found: installing requirements.txt with pip into $VENV"
         "$VENV/bin/pip" install --quiet -r requirements.txt
     else
-        local uv
-        uv="$(find_uv)" || {
-            echo "✗ uv is not installed: https://docs.astral.sh/uv/getting-started/installation/" >&2
-            exit 1
-        }
-        echo "→ Syncing dependencies with uv ($uv)"
-        "$uv" sync --quiet
+        echo "✗ uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+        exit 1
     fi
+}
+
+rebuild_venv() {
+    # Make the venv again with the system's Python (on Toolforge: the
+    # webservice image's python3.13, so run this in "webservice python3.13
+    # shell"), then install the packages with uv.
+    local uv
+    uv="$(find_uv)" || {
+        echo "✗ uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+        exit 1
+    }
+    local target="${VENV:-$TOOLFORGE_VENV}"
+    local version
+    version="$(cat .python-version 2>/dev/null || echo 3.13)"
+    echo "→ Rebuilding $target with the system Python $version"
+    "$uv" venv --clear --no-managed-python --python "$version" "$target"
+    VENV="$target"
+    install_deps
 }
 
 command="${1:-dev}"
@@ -71,6 +111,10 @@ case "$command" in
     install)
         install_deps
         echo "✓ Dependencies installed."
+        ;;
+    venv)
+        rebuild_venv
+        echo "✓ venv rebuilt. Restart the web service: webservice python3.13 restart"
         ;;
     migrate)
         echo "$line"
@@ -98,7 +142,7 @@ case "$command" in
         flask_cmd run --debug --port "${PORT:-5000}"
         ;;
     -h|--help|help)
-        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
         ;;
     *)
         echo "Unknown command: $command (try: ./run.sh help)" >&2

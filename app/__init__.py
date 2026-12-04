@@ -89,6 +89,38 @@ def _auto_create_tables(app):
     return app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite")
 
 
+def ensure_database(url):
+    """Create the MariaDB/MySQL database in ``url`` if it does not exist yet
+    (a Toolforge tool may create databases named "<user>__..."). Other
+    databases (SQLite) need nothing. Returns True when it was created."""
+    import re
+
+    from sqlalchemy import create_engine, text
+
+    if url.get_backend_name() != "mysql" or not url.database:
+        return False
+    name = url.database
+    if not re.fullmatch(r"[A-Za-z0-9_$]+", name):
+        raise click.ClickException(f"Not a usable database name: {name!r}")
+    server = create_engine(url.set(database=""), pool_pre_ping=True)
+    try:
+        with server.connect() as conn:
+            exists = conn.execute(text(
+                "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = :name"),
+                {"name": name}).first()
+            if exists:
+                return False
+            if name.endswith("_p"):
+                click.echo(f"! {name} ends in _p: every Toolforge user can read it. "
+                           "Use a name without _p for this tool's data.")
+            conn.execute(text(f"CREATE DATABASE `{name}` "
+                              "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"))
+            click.echo(f"Created database {name}.")
+            return True
+    finally:
+        server.dispose()
+
+
 def _register_commands(app):
     from app.extensions import db
     from app.models import User
@@ -102,13 +134,22 @@ def _register_commands(app):
         the first migration, so the later ones apply on top of it."""
         from flask_migrate import stamp, upgrade
         from sqlalchemy import inspect
+        from sqlalchemy.exc import OperationalError
 
-        tables = set(inspect(db.engine).get_table_names())
-        if "users" in tables and "alembic_version" not in tables:
-            stamp(revision=FIRST_REVISION)
-            click.echo(f"Existing tables marked as migration {FIRST_REVISION}.")
-        upgrade()
-        where = app.config["SQLALCHEMY_DATABASE_URI"].split("@")[-1]
+        where = db.engine.url.render_as_string(hide_password=True).split("@")[-1]
+        try:
+            ensure_database(db.engine.url)
+            tables = set(inspect(db.engine).get_table_names())
+            if "users" in tables and "alembic_version" not in tables:
+                stamp(revision=FIRST_REVISION)
+                click.echo(f"Existing tables marked as migration {FIRST_REVISION}.")
+            upgrade()
+        except OperationalError as exc:
+            reason = getattr(exc, "orig", exc)
+            raise click.ClickException(
+                f"Cannot use the database {where}: {reason}\n"
+                "On Toolforge the user and password come from $HOME/replica.my.cnf; "
+                "see TOOLFORGE_DEPLOYMENT.md.") from None
         click.echo(f"Database is up to date: {where}")
 
     @app.cli.command("make-admin")

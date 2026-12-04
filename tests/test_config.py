@@ -54,3 +54,72 @@ def test_finds_replica_cnf_in_tool_home(tmp_path, monkeypatch):
     monkeypatch.setenv("TOOL_DATA_DIR", str(tmp_path))
     path = _cnf(tmp_path)
     assert config.replica_cnf_path() == path
+
+
+class _FakeServer:
+    """Stands in for a MariaDB server in ensure_database()."""
+
+    def __init__(self, existing=()):
+        self.existing, self.sql, self.url = set(existing), [], None
+
+    def __call__(self, url, **kwargs):  # create_engine(url, ...)
+        self.url = url
+        return self
+
+    def connect(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, statement, params=None):
+        self.sql.append((str(statement), params))
+        server = self
+
+        class Result:
+            def first(self):
+                name = (params or {}).get("name")
+                return (name,) if name in server.existing else None
+        return Result()
+
+    def dispose(self):
+        pass
+
+
+def test_ensure_database_creates_missing_toolsdb_database(monkeypatch):
+    import sqlalchemy
+    from sqlalchemy.engine import make_url
+
+    from app import ensure_database
+
+    url = make_url("mysql+pymysql://s99999:pw@tools.db.svc.wikimedia.cloud/"
+                   "s99999__digitalt2commons?charset=utf8mb4")
+    fake = _FakeServer()
+    monkeypatch.setattr(sqlalchemy, "create_engine", fake)
+    assert ensure_database(url) is True
+    assert fake.url.database in ("", None)  # connected to the server, not the database
+    assert fake.sql[-1][0] == ("CREATE DATABASE `s99999__digitalt2commons` "
+                               "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+
+    fake = _FakeServer(existing={"s99999__digitalt2commons"})
+    monkeypatch.setattr(sqlalchemy, "create_engine", fake)
+    assert ensure_database(url) is False
+    assert not any("CREATE" in sql for sql, _ in fake.sql)
+
+    assert ensure_database(make_url("sqlite:///x.db")) is False
+
+
+def test_init_db_reports_database_errors_briefly(app, monkeypatch):
+    import app as app_module
+    from sqlalchemy.exc import OperationalError
+
+    def fail(url):
+        raise OperationalError("connect", {}, Exception("(1045, Access denied)"))
+    monkeypatch.setattr(app_module, "ensure_database", fail)
+    result = app.test_cli_runner().invoke(args=["init-db"])
+    assert result.exit_code != 0
+    assert "Cannot use the database" in result.output and "Access denied" in result.output
+    assert "Traceback" not in result.output

@@ -91,8 +91,9 @@ uv run pytest
 uv run flake8
 ```
 
-Add a dependency with `uv add <package>` (or `uv add --dev <package>`), then refresh the
-`requirements.txt` that Toolforge uses:
+Add a dependency with `uv add <package>` (or `uv add --dev <package>`) and commit `uv.lock`;
+Toolforge installs from it with `./run.sh install` (uv sync into the tool's venv). Also refresh
+`requirements.txt`, which the Build Service and pip-only setups use:
 
 ```bash
 uv export --no-dev --no-hashes -o requirements.txt

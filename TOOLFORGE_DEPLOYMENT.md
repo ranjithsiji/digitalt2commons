@@ -12,16 +12,30 @@ mkdir -p $HOME/www/python
 git clone <repository-url> $HOME/www/python/src
 ```
 
-Toolforge's Python images have no uv, so the venv is built with pip from `requirements.txt`
-(exported from `uv.lock`; see the README):
+Packages are installed with [uv](https://docs.astral.sh/uv/), from `uv.lock`. Install uv once
+for the tool account (it goes to `$HOME/.local/bin`):
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+The web service runs in `$HOME/www/python/venv`. Create it with the webservice image's
+Python and install the packages into it, **inside the webservice shell**:
 
 ```bash
 webservice python3.13 shell
-python3 -m venv $HOME/www/python/venv
-$HOME/www/python/venv/bin/pip install --upgrade pip
-$HOME/www/python/venv/bin/pip install -r $HOME/www/python/src/requirements.txt
+```
+```bash
+cd $HOME/www/python/src && ./run.sh venv
+```
+```bash
 exit
 ```
+
+`./run.sh venv` runs `uv venv` with the image's Python 3.13, then
+`UV_PROJECT_ENVIRONMENT=$HOME/www/python/venv uv sync --locked --no-dev`. A plain `uv sync`
+would install into `src/.venv` instead, which the web service does not use. `run.sh` finds uv
+in `$HOME/.local/bin` even when it is not on the PATH.
 
 ## 2. Wikimedia OAuth 2.0 consumer
 
@@ -95,16 +109,17 @@ DATABASE_URL = "mysql+pymysql://<user>:<password>@tools.db.svc.wikimedia.cloud/<
 ### Migrations
 
 The tables are created and changed by **migrations** (Flask-Migrate / Alembic, in
-`migrations/`), not when the app starts. Run them once now, and again after every update:
-
-```bash
-webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi init-db'
-```
-
-Or, inside `webservice python3.13 shell` (the tool's venv is found by itself; uv is not needed):
+`migrations/`), not when the app starts. Run them once now, and again after every update, in the webservice shell:
 
 ```bash
 cd $HOME/www/python/src && ./run.sh install && ./run.sh migrate
+```
+
+`./run.sh install` is `uv sync` into the tool's venv; `./run.sh migrate` is
+`flask --app wsgi init-db`. If `flask` is "not found" in the venv, rebuild it:
+
+```bash
+cd $HOME/www/python/src && ./run.sh venv && ./run.sh migrate
 ```
 
 It prints `Database is up to date: tools.db.svc.wikimedia.cloud/s56884__digitalt2commons`.
@@ -115,10 +130,10 @@ existed), it marks them as the first migration instead of creating them again.
 Make yourself an admin (or list your name in `ADMIN_USERS`):
 
 ```bash
-webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi make-admin "YourWikimediaUserName"'
+cd $HOME/www/python/src && ./run.sh flask make-admin "YourWikimediaUserName"
 ```
 
-Other migration commands, run the same way (`flask --app wsgi db …`): `db current` shows the
+Other migration commands, run the same way (`./run.sh flask db …`): `db current` shows the
 database's revision, `db history` lists the migrations, `db upgrade --sql` prints the SQL
 without running it.
 
@@ -161,14 +176,10 @@ cd $HOME/www/python/src
 git pull
 ```
 
-```bash
-webservice python3.13 shell -- $HOME/www/python/venv/bin/pip install -r $HOME/www/python/src/requirements.txt
-```
-
-Run the migrations (always safe; needed when a release changes the database):
+Install changed packages and run the migrations (always safe), in the webservice shell:
 
 ```bash
-webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/flask --app wsgi init-db'
+webservice python3.13 shell -- bash -c 'cd $HOME/www/python/src && ./run.sh install && ./run.sh migrate'
 ```
 
 ```bash
