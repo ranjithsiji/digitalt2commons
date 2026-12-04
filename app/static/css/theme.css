@@ -9,6 +9,7 @@
     --text: #1f2933;
     --text-strong: #111827;
     --muted: #6b7280;
+    --help-text: #2d3748;          /* help and explanation texts: dark, easy to read */
     --border: #dbe1e8;
     --link: #3366cc;
     --link-hover: #2a56b3;
@@ -31,6 +32,7 @@
     --text: #d5dbe3;
     --text-strong: #f3f5f8;
     --muted: #94a0b0;
+    --help-text: #dfe5ec;
     --border: #323c48;
     --link: #8fb1ff;
     --link-hover: #b3caff;
@@ -49,7 +51,9 @@ html, body { background-color: var(--bg); color: var(--text); }
 a { color: var(--link); }
 a:hover { color: var(--link-hover); }
 strong, .title, .label, .table th, .menu-label, .heading { color: var(--text-strong); }
-.subtitle, .help:not(.is-danger), .has-text-grey { color: var(--muted) !important; }
+.has-text-grey { color: var(--muted) !important; }
+/* Subtitles and help texts explain what to do: dark, not dimmed. */
+.subtitle, .help:not(.is-danger):not(.is-success):not(.is-warning) { color: var(--help-text) !important; }
 
 .box, .card, .footer, .modal-card-body, .dropdown-content, .panel { background-color: var(--surface); color: var(--text); }
 .box, .card { box-shadow: var(--shadow); }
@@ -196,7 +200,7 @@ button.header-action:hover { background-color: var(--header-bg-2); }
 .upload-bar { border-color: var(--accent); }
 .upload-bar .search-submit { background: var(--accent); border-color: var(--accent); color: #fff; }
 .upload-bar .search-submit:hover { background: var(--header-bg-2); }
-.block-help { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+.block-help { font-size: 0.9rem; color: var(--help-text); margin-top: 0.45rem; }
 /* switch */
 .switch { position: relative; width: 2.6rem; height: 1.4rem; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
@@ -305,7 +309,7 @@ button.header-action:hover { background-color: var(--header-bg-2); }
 .footer-brand .brand-mark { height: 1.9rem; font-size: 0.8rem; color: var(--accent); }
 .footer-brand:hover { color: var(--accent); }
 .footer-about p { color: var(--text); margin-bottom: 0.75rem; max-width: 32rem; }
-.footer-about .footer-note { color: var(--muted); font-size: 0.85rem; }
+.footer-about .footer-note { color: var(--help-text); font-size: 0.85rem; }
 .footer-note .fas { color: var(--accent); margin-right: 0.3rem; }
 .footer-heading {
     color: var(--text-strong); font-weight: 700; font-size: 0.78rem;
