@@ -7,7 +7,7 @@ from tests.conftest import NC_THING, PD_PHOTO
 
 API = "https://api.dimu.org/api/artifact"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
-OAUTH = "https://meta.wikimedia.org/w/rest.php/oauth2"
+OAUTH = "https://commons.wikimedia.org/w/rest.php/oauth2"
 
 
 def _mock_commons_lookups():
@@ -56,7 +56,7 @@ def test_login_redirects_with_pkce(client):
     r = client.get("/login")
     assert r.status_code == 302
     url = urlparse(r.location)
-    assert url.netloc == "meta.wikimedia.org" and url.path.endswith("/oauth2/authorize")
+    assert url.netloc == "commons.wikimedia.org" and url.path.endswith("/oauth2/authorize")
     q = parse_qs(url.query)
     assert q["client_id"] == ["cid"] and q["code_challenge_method"] == ["S256"]
     assert "editpage" in q["scope"][0].split()

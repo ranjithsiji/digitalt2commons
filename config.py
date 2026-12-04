@@ -134,7 +134,7 @@ class Config:
         or os.environ.get("WIKIMEDIA_CONSUMER_SECRET"),
         "callback_url": os.environ.get("OAUTH_CALLBACK_URL"),
         "oauth_url": os.environ.get("WIKIMEDIA_OAUTH_URL",
-                                    "https://meta.wikimedia.org/w/rest.php/oauth2"),
+                                    "https://commons.wikimedia.org/w/rest.php/oauth2"),
         "api_url": os.environ.get("WIKIMEDIA_API_URL",
                                   "https://commons.wikimedia.org/w/api.php"),
     }

@@ -9,7 +9,7 @@ from tests.conftest import PD_PHOTO
 
 API = "https://api.dimu.org/api/artifact"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
-OAUTH = "https://meta.wikimedia.org/w/rest.php/oauth2"
+OAUTH = "https://commons.wikimedia.org/w/rest.php/oauth2"
 
 
 def _oauth_login(client, username="Tester", sub="42", login_url="/login", **kwargs):

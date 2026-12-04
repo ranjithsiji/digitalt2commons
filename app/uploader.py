@@ -43,7 +43,7 @@ class WikimediaUploader:
         self.client_secret = oauth.get("client_secret")
         self.callback = oauth.get("callback_url")
         self.oauth_base = oauth.get("oauth_url",
-                                    "https://meta.wikimedia.org/w/rest.php/oauth2").rstrip("/")
+                                    "https://commons.wikimedia.org/w/rest.php/oauth2").rstrip("/")
         self.api_url = oauth.get("api_url", "https://commons.wikimedia.org/w/api.php")
         self.scopes = oauth.get("scopes")
         self.user_agent = config.get("USER_AGENT", "Digitalt2Commons/1.0")
