@@ -12,8 +12,8 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 OAUTH = "https://meta.wikimedia.org/w/rest.php/oauth2"
 
 
-def _oauth_login(client, username="Tester", sub="42"):
-    r = client.get("/login")
+def _oauth_login(client, username="Tester", sub="42", login_url="/login", **kwargs):
+    r = client.get(login_url, **kwargs)
     state = parse_qs(urlparse(r.location).query)["state"][0]
     responses.post(f"{OAUTH}/access_token", json={
         "access_token": "AT", "refresh_token": "RT", "expires_in": 14400})
@@ -24,7 +24,7 @@ def _oauth_login(client, username="Tester", sub="42"):
 @responses.activate
 def test_login_creates_user_and_logs(app, client):
     r = _oauth_login(client)
-    assert r.status_code == 302 and r.location.endswith("/dashboard/")
+    assert r.status_code == 302 and r.location.endswith("/search")  # default
     with app.app_context():
         user = User.query.one()
         assert (user.username, user.wm_id, user.login_count, user.is_admin) == \
@@ -290,3 +290,30 @@ def test_tables_are_auto_created_only_for_sqlite(tmp_path):
     assert not _auto_create_tables(app)
     app.config["AUTO_CREATE_TABLES"] = "true"
     assert _auto_create_tables(app)
+
+
+@responses.activate
+def test_login_returns_to_previous_page(app, client):
+    r = _oauth_login(client, login_url="/login?next=/search%3Fq%3Dvas%26country%3Dse")
+    assert r.location.endswith("/search?q=vas&country=se")
+
+
+@responses.activate
+def test_login_returns_to_referer_page(app, client):
+    r = _oauth_login(client, headers={"Referer": "http://localhost/preview/021018179726?image=1"})
+    assert r.location.endswith("/preview/021018179726?image=1")
+
+
+@responses.activate
+def test_login_never_returns_to_another_site(app, client):
+    for bad in ("https://evil.example/x", "//evil.example/x", "/login", "/wikicallback?code=1",
+                "javascript:alert(1)"):
+        with client.session_transaction() as s:
+            s.clear()
+        r = _oauth_login(client, login_url="/login?next=" + bad.replace("&", "%26"))
+        assert r.location.endswith("/search"), bad
+
+
+def test_header_login_link_carries_current_page(client):
+    page = client.get("/search?q=vas").data.decode()
+    assert "/login?next=/search?q%3Dvas" in page or "/login?next=%2Fsearch%3Fq%3Dvas" in page

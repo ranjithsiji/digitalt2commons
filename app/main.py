@@ -2,6 +2,7 @@ import hashlib
 import os
 import re
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
                    render_template, request, session, url_for)
@@ -523,13 +524,40 @@ def upload_image(unique_id, target):
     return answer(**result)
 
 
+# Pages login must not return to (they would loop or fail).
+NO_RETURN = ("/login", "/wikicallback", "/oauth_callback", "/logout")
+
+
+def safe_return_path(value):
+    """A path on this site to come back to after login ("/search?q=vas"),
+    or None. Absolute URLs to other sites are refused (open redirect)."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc:
+        if parsed.netloc != request.host or parsed.scheme not in ("http", "https"):
+            return None
+    path = parsed.path or "/"
+    if not path.startswith("/") or path.startswith("//") or "\\" in value:
+        return None
+    if path.rstrip("/") in NO_RETURN or any(path.startswith(p + "/") for p in NO_RETURN):
+        return None
+    return path + (f"?{parsed.query}" if parsed.query else "")
+
+
 @bp.route("/login")
 def login():
+    # Where to go after login: ?next=, else the page the link was on.
+    back = safe_return_path(request.args.get("next")) \
+        or safe_return_path(request.headers.get("Referer"))
+    if back:
+        session["after_login"] = back
     try:
         auth_url, state, verifier = WikimediaUploader(current_app.config).authorization_url()
     except CommonsError as exc:
         flash(str(exc), "error")
-        return redirect(session.get("after_login") or url_for("main.index"))
+        return redirect(session.get("after_login") or url_for("main.search"))
     session["oauth_state"] = [state, verifier]
     return redirect(auth_url)
 
@@ -543,7 +571,7 @@ def oauth_callback():
     code = request.args.get("code")
     if request.args.get("error"):
         flash(f"Commons login was cancelled ({request.args.get('error')}).", "error")
-        return redirect(session.pop("after_login", None) or url_for("main.index"))
+        return redirect(session.pop("after_login", None) or url_for("main.search"))
     if not pending or not code or request.args.get("state") != pending[0]:
         flash("Commons login failed or expired. Please try again.", "error")
         return redirect(url_for("main.index"))
@@ -564,7 +592,9 @@ def oauth_callback():
     session["wm_user"] = user.username
     session["user_id"] = user.id
     flash(f"Logged in to Commons as {user.username}.", "success")
-    return redirect(session.pop("after_login", None) or url_for("dashboard.index"))
+    # Back to the page the user logged in from, else the search page.
+    return redirect(safe_return_path(session.pop("after_login", None))
+                    or url_for("main.search"))
 
 
 @bp.route("/logout", methods=["POST"])

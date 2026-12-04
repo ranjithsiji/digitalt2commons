@@ -71,7 +71,7 @@
                         </div>
                     </div>
                     {% else %}
-                    <a class="navbar-item header-action" href="{{ url_for('main.login') }}">
+                    <a class="navbar-item header-action" href="{{ url_for('main.login', next=request.full_path.rstrip('?')) }}">
                         <img class="commons-logo" src="{{ commons_logo }}" alt="" width="20" height="27">
                         <span>Log in</span>
                     </a>

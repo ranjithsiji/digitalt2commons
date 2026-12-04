@@ -274,7 +274,7 @@
                         <span class="upload-selected-label">Upload {{ batch|length }} selected images</span>
                     </button>
                     {% else %}
-                    <a class="button is-link" href="{{ url_for('main.login') }}">
+                    <a class="button is-link" href="{{ url_for('main.login', next=request.full_path.rstrip('?')) }}">
                         <span class="icon"><i class="fas fa-sign-in-alt"></i></span>
                         <span>Log in to upload several images</span>
                     </a>
